@@ -42,3 +42,19 @@ test('Jan 2027 hard-lock overrides incorrect future Firestore cutoff',()=>{
  assert.equal(canEditMonth(delayedMetadata,JANUARY_2027_LOCK_MILLIS+1000,'2027-01'),false);
  assert.equal(canEditMonth(delayedMetadata,JANUARY_2027_LOCK_MILLIS,'2027-02'),true);
 });
+
+// Every month follows the same JST cutoff, even if the stored cutoff is accidentally later.
+for(let month=1;month<=11;month++){
+ const target='2027-'+String(month).padStart(2,'0');
+ const boundary=Date.UTC(2027,month-2,1)-9*3600000;
+ const meta={publication:'published',inputState:'open',openAt:0,cutoffAt:boundary+40*86400000};
+ test(target+' hard lock boundary JST',()=>{
+  assert.equal(canEditMonth(meta,boundary-1,target),true);
+  assert.equal(canEditMonth(meta,boundary,target),false);
+  assert.equal(canEditMonth(meta,boundary+1,target),false);
+  assert.equal(canEditMonth({...meta,inputState:'closed'},boundary-1,target),false);
+  const next='2027-'+String(month+1).padStart(2,'0');
+  assert.equal(canEditMonth(meta,boundary,next),true);
+ });
+}
+console.log('PASS all',n);
