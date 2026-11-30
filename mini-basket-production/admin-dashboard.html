@@ -35,7 +35,7 @@ footer{font-size:11px;color:#6f8092;margin-top:14px}@media(max-width:500px){.mon
 <p class="small">水色：練習・当番あり／薄橙：試合・当番なし／灰色：休み。保存されていない月は未保存の仮候補を表示します。データ取得に失敗した場合、担当者名は推測しません。</p><div class="actions"><button type="button" id="game-mode" class="primary" disabled>🏀 試合</button><button type="button" id="game-cancel" disabled>選択を解除</button></div><p id="game-status" class="status">「🏀 試合」を押して練習日を選ぶと試合へ変更、試合日を選ぶと元の練習・当番へ戻します。</p>
 <h2>当番表の管理</h2><div id="month-actions" class="actions"></div>
 <div id="draft-panel" hidden>
-<p id="draft-intro" class="draft-safety">下書きの保存だけでは公開されません。2月に限り、別の管理者確認操作で閲覧公開できます。</p>
+<p id="draft-intro" class="draft-safety">下書きの保存だけでは公開されません。2月に限り、別の管理者確認操作で公開できます。</p>
 <div id="draft-editor" hidden><p class="small">候補は未保存です。活動日を確認し、練習・試合・休みと担当者を必要に応じて修正してください。</p>
 <div id="draft-rows" class="draft-rows"></div>
 <label class="draft-check"><input id="draft-agree" type="checkbox"> 実際の活動予定はまだ未確定であり、この操作は管理者専用の非公開下書き保存であることを確認しました。</label>
@@ -45,8 +45,8 @@ footer{font-size:11px;color:#6f8092;margin-top:14px}@media(max-width:500px){.mon
 <h2>📢 2027年2月の仮当番を保護者へ公開</h2>
 <p class="feb-info" id="feb-pub-summary">今表示している2月の当番を、そのまま保護者が閲覧できるようにします。</p>
 <label class="draft-check"><input id="feb-pub-consent" type="checkbox" disabled>
-<span>2027年2月の仮当番を、表示されている担当者・活動日を変えずに保護者へ公開することを確認しました。<b>今回は閲覧専用とし、×・○入力は開放しません。</b></span></label>
-<button type="button" id="feb-pub-button" class="publish-button" disabled>2月の当番表を保護者に閲覧公開する</button>
+<span>2027年2月の仮当番を、表示されている担当者・活動日を変えずに保護者へ公開することを確認しました。<b>×・○入力は12月31日まで受け付けます。</b></span></label>
+<button type="button" id="feb-pub-button" class="publish-button" disabled>2月の当番表を保護者に公開する</button>
 <p id="feb-pub-status" class="status">2月の当番と公開状態を確認中です。</p>
 <a id="feb-parent-link" href="./parent.html?month=2027-02&amp;v=20261125feb" style="display:none">保護者用・2月のカレンダーを開く</a>
 </div><div class="actions" style="margin-top:9px"><button id="rebalance" type="button" disabled>⚖️ 翌月以降の再割当候補を確認</button></div><p id="rebalance-status" class="small">翌月・翌々月を優先して候補を計算します。<b>「候補を承認」を押すまで、翌月以降の当番は変更されません。</b></p></section>
@@ -66,8 +66,8 @@ footer{font-size:11px;color:#6f8092;margin-top:14px}@media(max-width:500px){.mon
 <a class="action" href="./manage-members.html">＋ 新入部員を追加・メンバー管理</a>
 <a class="action" href="./admin-login.html">ログインと権限確認</a>
 <a class="action" href="./manage-january-production-lock.html?v=20261130b">🔒 1月の本番締切（12/1 0:00）を確認・補正</a>
-</div><p class="small">当番表の仮作成・確認・保存はこの年間管理画面内で行います。2月のみ閲覧専用で公開でき、3〜11月は引き続き非公開です。</p></section>
-<footer>管理者専用。2026年12月確定表・1月公開表は変更しません。2月のみ管理者承認で閲覧公開可能。3〜11月は非公開を維持します。</footer>
+</div><p class="small">当番表の仮作成・確認・保存はこの年間管理画面内で行います。2月のみ入力可能な状態で公開でき、3〜11月は引き続き非公開です。</p></section>
+<footer>管理者専用。2026年12月確定表・1月公開表は変更しません。2月のみ管理者承認で公開可能。3〜11月は非公開を維持します。</footer>
 </main>
 <script>
 // Draw a safe date-only calendar immediately. Actual owners remain admin-only
@@ -229,6 +229,35 @@ function showDays(){
   '✅ Firebaseから取得した当番カレンダーを表示しています。');
 }
 
+// Explicit manager-requested repair, scoped to the legacy February view-only publication.
+// Run only inside the authenticated admin dashboard, never in a parent session.
+async function repairLegacyFebruaryInput(user){
+ const month='2027-02',open=jstInputOpenMillis(month),cutoff=jstInputCutoffMillis(month);
+ if(Date.now()<open||Date.now()>=cutoff)return false;
+ const monthRef=doc(db,'teams',teamId,'months',month);
+ const adminRef=doc(db,'admins',user.uid);
+ const rosterRef=doc(db,'teams',teamId,'public','roster');
+ const auditRef=doc(collection(db,'teams',teamId,'monthPublicationAudit'));
+ return await runTransaction(db,async tx=>{
+  const [a,m,r]=await Promise.all([tx.get(adminRef),tx.get(monthRef),tx.get(rosterRef)]);
+  if(auth.currentUser?.uid!==user.uid||!a.exists()||a.data().enabled!==true||
+   !user.providerData?.some(p=>p.providerId==='google.com'))throw Error('管理者認証を確認できません');
+  if(!m.exists()||!r.exists()||!r.data().publishedMonths?.includes(month))return false;
+  const old=m.data();
+  if(old.publication!=='published'||old.inputState!=='closed'||old.viewOnly!==true||
+   old.scheduleStatus!=='provisional-view-only')return false;
+  if(Date.now()<open||Date.now()>=cutoff)return false;
+  const now=serverTimestamp();
+  tx.update(monthRef,{inputState:'open',viewOnly:false,scheduleStatus:'provisional',
+   openAt:Timestamp.fromMillis(open),cutoffAt:Timestamp.fromMillis(cutoff),
+   updatedBy:user.uid,updatedAt:now,version:Number(old.version??0)+1});
+  tx.set(auditRef,{month,action:'restore-february-parent-input',previousInputState:old.inputState,
+   previousCutoffAt:old.cutoffAt??null,newCutoffAt:Timestamp.fromMillis(cutoff),
+   changedBy:user.uid,changedAt:now,otherMonthsModified:false});
+  return true;
+ });
+}
+
 const FEBRUARY_PUBLIC_MONTH='2027-02';
 function reviewFebruaryDays(rows,people,publicRoster){
  const audit=auditDraft(FEBRUARY_PUBLIC_MONTH,rows,people.map(normalizeMember));
@@ -270,14 +299,18 @@ function renderFebruaryPublication(){
  $('feb-pub-button').disabled=!canConfirm||busy||draftBusy||febPublishBusy||!$('feb-pub-consent').checked;
  $('feb-parent-link').style.display=published?'inline-block':'none';
  $('feb-pub-summary').textContent=published?
-  '✅ 2月は保護者に閲覧公開済みです。×・○入力は閉じたままです。':
+  '✅ 2月は保護者に公開済みです。入力期間：12月31日まで。':
   'この2月の仮当番をそのまま公開します。練習 '+review.practice+'日・試合 '+review.game+
   '日・休み '+review.rest+'日。'+
   (info?.exists?'Firebaseに保存済みの日別担当を一切変更せず、公開設定のみ切り替えます。':
    '現在表示している未保存の仮当番をそのままFirebaseに登録して公開します。')+
-  '\n公開後も×・○入力は閉じたままです。';
+  '\n公開後は12月31日まで×・○入力を受け付けます。';
  if(published){
-  status('feb-pub-status','✅ 2027年2月は保護者が閲覧できます。×・○入力は停止しています。','good');
+  const m=info.metadata, now=Date.now();
+  const open=m.inputState==='open'&&now>=timeValue(m.openAt)&&now<timeValue(m.cutoffAt);
+  status('feb-pub-status',open?'✅ 2027年2月は×・○入力受付中です。':
+   (febPublishMessage||'2月は公開済みですが、現在の入力設定では受付できません。'),
+   open?'good':'bad');
  }else if(unlinked){
   status('feb-pub-status','⚠ Firebaseの公開月一覧と2月の公開設定が不一致です。安全のため停止しました。','bad');
  }else if(febPublishMessage){
@@ -303,14 +336,14 @@ function renderActions(){
  $('draft-panel').hidden=!draftExpanded;
  $('draft-editor').hidden=!(draftExpanded&&draftable&&draftPreview?.month===selectedMonth&&!info?.exists);
  if(draftExpanded){
-  $('draft-intro').textContent=draftable?'2〜11月の下書き保存だけでは公開されません。2月のみ下の専用承認ボタンで閲覧公開できます。':
+  $('draft-intro').textContent=draftable?'2〜11月の下書き保存だけでは公開されません。2月のみ下の専用承認ボタンで公開できます。':
    '1月の既存データは変更しません。公開承認の安全確認は従来の1月専用画面を使用します。';
   if(draftable&&!info?.exists&&draftPreview?.month===selectedMonth){
    renderDraftRows();
    $('draft-feedback').textContent=draftFeedback||'🔒 仮当番候補（未保存）です。活動予定を確認してください。';
   }else if(draftable&&info?.exists){
    $('draft-feedback').textContent=info.published?'⚠ 既に公開扱いの月です。公開・非公開保存の両操作を停止しています。':
-    '✅ Firebaseに下書き保存済み。2月は下の専用承認ボタンから保護者へ閲覧公開できます。';
+    '✅ Firebaseに下書き保存済み。2月は下の専用承認ボタンから保護者へ公開できます。';
   }else if(!draftable){
    $('draft-feedback').innerHTML='1月の当番表は既存の安全確認手順を維持します。<a href="./manage-january.html">1月の当番確認</a>／<a href="./manage-january-publish.html">1月の公開承認</a>';
   }else $('draft-feedback').textContent='候補を計算中です。未保存です。';
@@ -410,6 +443,11 @@ async function refreshAll(){
   roster=publicRoster.data();
   isAdmin=true;monthsMeta={};annualSource=null;annualLastError='';renderMonths();
   status('auth-state','✅ 管理者認証OK。'+members.length+'人の名簿、実績台帳、公開状態を読み取りました。','good');
+  try{
+   if(await repairLegacyFebruaryInput(user))febPublishMessage='✅ 2月の保護者入力を復旧しました。';
+  }catch(e){
+   status('auth-state','⚠ 2月の入力復旧に失敗：'+(e.code||e.message||String(e)),'bad');
+  }
   await chooseMonth(selectedMonth);
    void refreshAnnualCountSources();
  }catch(e){resetPrivate();status('auth-state','読み込みできません：'+(e.code||e.message||String(e)),'bad')}
@@ -817,11 +855,11 @@ $('feb-pub-button').onclick=async()=>{
  }
  const names=Object.fromEntries(members.map(m=>[m.id,m.name]));
  const owners=rows.filter(r=>r.type==='practice').map(r=>r.date.slice(-2)+'日 '+(names[r.ownerId]||'担当不明')).join('\n');
- if(!confirm('【保護者への公開】\n2027年2月の仮当番を閲覧専用で公開しますか？\n'+
+ if(!confirm('【保護者への公開】\n2027年2月の仮当番を入力可能な状態で公開しますか？\n'+
   '練習 '+validity.practice+'日／試合 '+validity.game+'日／休み '+validity.rest+'日\n'+
   (isNew?'未保存の仮当番をそのままFirebaseに保存して公開します。\n':
    'Firebaseに保存済みの担当者・日程は一切変更しません。\n')+
-  '×・○入力は開放しません。3〜11月は非公開のままです。\n\n【現在の練習当番】\n'+owners+
+  '×・○入力は12月31日まで受け付けます。3〜11月は非公開のままです。\n\n【現在の練習当番】\n'+owners+
   '\n\nこの内容で2月だけ公開しますか？'))return;
  febPublishBusy=true;busy=true;renderActions();
  status('feb-pub-status','管理者権限・2月の担当・公開状態を再確認しています。まだ公開していません。');
@@ -881,13 +919,15 @@ $('feb-pub-button').onclick=async()=>{
    const currentReview=reviewFebruaryDays(rows,currentMembers,rosterSnap.data());
    if(!currentReview.ok)throw Error('公開前の検査に失敗：'+currentReview.issues.slice(0,4).join('／'));
    const now=serverTimestamp();
+   if(Date.now()<jstInputOpenMillis(month)||Date.now()>=jstInputCutoffMillis(month))
+    throw Error('2月の入力受付期間外です。');
    if(isNew){
-    tx.set(monthRef,{publication:'published',inputState:'closed',
-     scheduleStatus:'provisional-view-only',scheduleVerified:false,autoGenerated:true,
+    tx.set(monthRef,{publication:'published',inputState:'open',
+     scheduleStatus:'provisional',scheduleVerified:false,autoGenerated:true,
      openAt:Timestamp.fromMillis(jstInputOpenMillis(month)),
      cutoffAt:Timestamp.fromMillis(jstInputCutoffMillis(month)),
      version:1,createdBy:user.uid,createdAt:now,updatedBy:user.uid,
-     updatedAt:now,approvedBy:user.uid,approvedAt:now,viewOnly:true});
+     updatedAt:now,approvedBy:user.uid,approvedAt:now,viewOnly:false});
     for(const row of rows){
      tx.set(doc(db,'teams',teamId,'months',month,'days',row.date),{
       date:row.date,weekday:row.weekday,type:row.type,
@@ -898,8 +938,10 @@ $('feb-pub-button').onclick=async()=>{
      });
     }
    }else{
-    tx.update(monthRef,{publication:'published',inputState:'closed',
-     scheduleStatus:'provisional-view-only',viewOnly:true,
+    tx.update(monthRef,{publication:'published',inputState:'open',
+     scheduleStatus:'provisional',viewOnly:false,
+     openAt:Timestamp.fromMillis(jstInputOpenMillis(month)),
+     cutoffAt:Timestamp.fromMillis(jstInputCutoffMillis(month)),
      approvedBy:user.uid,approvedAt:now,updatedBy:user.uid,
      updatedAt:now,version:sourceVersion+1});
     // Existing day documents are NEVER rewritten by the publish action.
@@ -908,18 +950,18 @@ $('feb-pub-button').onclick=async()=>{
     publishedMonths:[...new Set([...rosterSnap.data().publishedMonths,month])].sort(),
     updatedAt:now
    });
-   tx.set(auditRef,{month,action:'publish-february-view-only',source:isNew?'unsaved-preview':'saved-draft',
+   tx.set(auditRef,{month,action:'publish-february-parent-input',source:isNew?'unsaved-preview':'saved-draft',
     dayCount:rows.length,practiceCount:currentReview.practice,gameCount:currentReview.game,
-    restCount:currentReview.rest,openingParentInput:false,
+    restCount:currentReview.rest,openingParentInput:true,
     approvedBy:user.uid,approvedAt:now});
    // No writes to December, January, March-Nov, or parent answers.
   });
   committed=true;
-  febPublishMessage='✅ 2027年2月を保護者へ閲覧公開しました。×・○入力は閉じています。';
+  febPublishMessage='✅ 2027年2月を保護者へ公開しました。×・○入力は12月31日まで受け付けます。';
   roster={...roster,publishedMonths:[...new Set([...(roster.publishedMonths||[]),month])].sort()};
   busy=false;
   await chooseMonth(month);
-  febPublishMessage='✅ 2027年2月を保護者へ閲覧公開しました。×・○入力は閉じています。';
+  febPublishMessage='✅ 2027年2月を保護者へ公開しました。×・○入力は12月31日まで受け付けます。';
   renderActions();
  }catch(error){
   febPublishMessage=(committed?'⚠ 公開の保存は完了しましたが、画面確認に失敗しました：':
