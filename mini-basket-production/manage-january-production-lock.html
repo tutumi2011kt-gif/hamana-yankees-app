@@ -1,0 +1,113 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>🏀 本番1月の締切確認・補正（管理者専用）</title>
+<style>body{font:15px/1.7 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;background:#f4f8fb;color:#1d354e;margin:0}main{max-width:650px;padding:14px;margin:auto}h1{font-size:22px}h2{font-size:18px}.card{background:white;border:1px solid #d8e6ef;border-radius:14px;padding:16px;margin:10px 0}.muted{color:#667b89;font-size:12px}.status{background:#edf5fb;padding:12px;border-radius:9px;white-space:pre-wrap;font-size:13px}.bad{background:#fff0f0;color:#ab2c43}.good{background:#eff9f2;color:#156a45}.warning{background:#fff5e0;border:1px solid #edd7b3;border-radius:8px;padding:10px;font-size:12px}button{width:100%;padding:12px;margin-top:10px;font:inherit;border-radius:10px;border:1px solid #bacedd;background:white;color:#20527c;font-weight:800;min-height:47px}button.primary{background:#235b88;color:white}button:disabled{opacity:.45}label{display:flex;gap:9px;align-items:start;font-size:14px}label input{width:20px;height:20px;flex-shrink:0}a{color:#225f9b}</style>
+</head><body><main>
+<h1>🏀 2027年1月｜本番締切の確認</h1>
+<p class="warning">管理者専用・本番Firebaseに接続します。対象は2027年1月だけです。<b>2026年12月1日 0:00（日本時間）以降の保護者×・○入力を停止する締切日時を確認します。</b>当番表・既存回答は削除しません。</p>
+<section class="card"><h2>① 管理者ログイン</h2><p id="auth" class="status">認証状態を確認中…</p><button id="login">Googleで管理者ログイン</button><button id="refresh" disabled>本番設定を再確認</button></section>
+<section class="card"><h2>② 現在の本番設定</h2><div id="current" class="status">Firebaseから取得中…</div>
+<p class="muted">正しい締切の場合は「✅ 設定済み」と表示し、書き換えません。異なる場合だけ補正できます。</p>
+<label><input id="agree" type="checkbox" disabled><span>2027年1月の締切を<b>2026年12月1日 0:00（日本時間）</b>に設定することを確認しました。当番内容と回答履歴は変更しません。</span></label>
+<button id="save" class="primary" disabled>本番Firebaseの1月締切を設定する</button>
+<p id="result" class="status">本番への変更はまだ行っていません。</p></section>
+<section class="card"><h2>③ 保護者画面で確認</h2><a href="./parent.html?month=2027-01&amp;v=20261130-lock">1月の保護者カレンダーへ</a><p class="muted">セキュリティルールの実際の配信状態は、この画面だけでは検証できません。Firebaseのルールにはサーバー時刻と cutoffAt による制限が必要です。</p></section></main>
+<script type="module">
+import {firebaseConfig,teamId} from './firebase-config.mjs';
+import {jstInputCutoffMillis} from './month-rollover-core.mjs?v=20261130-janlock';
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
+import {getFirestore,doc,collection,getDocFromServer,runTransaction,Timestamp,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+const $=id=>document.getElementById(id);
+const app=initializeApp(firebaseConfig,'basket-jan2027-prod-lock-admin'),auth=getAuth(app),db=getFirestore(app);
+const MONTH='2027-01',EXPECTED=jstInputCutoffMillis(MONTH),monthRef=doc(db,'teams',teamId,'months',MONTH),rosterRef=doc(db,'teams',teamId,'public','roster');
+const iso=v=>{const n=typeof v?.toMillis==='function'?v.toMillis():Number.isFinite(v)?v:NaN;return Number.isFinite(n)?new Date(n+9*3600000).toISOString().replace('Z',' JST'):'未設定'};
+const millis=v=>typeof v?.toMillis==='function'?v.toMillis():Number.isFinite(v)?v:NaN;
+let approved=false,busy=false,snapshot=null,lastUser=null;
+function status(id,s,kind=''){$(id).textContent=s;$(id).className='status'+(kind?' '+kind:'');}
+function controls(){
+ $('login').hidden=!!auth.currentUser;
+ $('refresh').disabled=!approved||busy;
+ $('agree').disabled=!approved||busy||!snapshot||snapshot.correct;
+ $('save').disabled=!approved||busy||!snapshot||snapshot.correct||!$('agree').checked;
+}
+async function load(){
+ const u=auth.currentUser;if(!approved||!u||busy)return;
+ busy=true;controls();status('current','本番の月設定と公開状態をサーバーから読込中…');
+ try{
+  const [a,m,r]=await Promise.all([
+   getDocFromServer(doc(db,'admins',u.uid)),getDocFromServer(monthRef),getDocFromServer(rosterRef)
+  ]);
+  if(auth.currentUser?.uid!==u.uid||!a.exists()||a.data().enabled!==true)
+   throw Error('管理者権限を確認できません');
+  if(!m.exists()||!r.exists()||m.data().publication!=='published'||
+   !Array.isArray(r.data().publishedMonths)||!r.data().publishedMonths.includes(MONTH))
+   throw Error('公開中の2027年1月の本番データを確認できません。変更しません。');
+  const meta=m.data(),correct=millis(meta.cutoffAt)===EXPECTED,
+   closed=meta.inputState==='closed',notOpen=!['open','closed'].includes(meta.inputState);
+  if(notOpen)throw Error('1月の入力状態が不正です。自動変更せず停止します。');
+  snapshot={correct,version:Number(meta.version??0),inputState:meta.inputState,cutoffAt:millis(meta.cutoffAt),
+   openAt:millis(meta.openAt)};
+  status('current','対象：2027年1月（本番）\n公開：'+meta.publication+
+   '\n入力状態：'+meta.inputState+'\n現在のcutoffAt：'+iso(meta.cutoffAt)+
+   '\n必須のcutoffAt：2026-12-01T00:00:00.000 JST'+
+   '\n判定：'+(correct?'✅ 正しい締切日時が保存されています':'⚠ 締切日時の補正が必要です'),
+   correct?'good':'bad');
+  status('result',correct?'✅ 本番Firebaseの1月締切日時は正しく設定されています。変更不要です。':'期限を補正する場合はチェックを入れて確定してください。',correct?'good':'');
+ }catch(e){snapshot=null;status('current','確認失敗：'+(e.code||e.message||String(e)),'bad')}
+ finally{busy=false;$('agree').checked=false;controls()}
+}
+$('save').onclick=async()=>{
+ const u=auth.currentUser,expectedSnapshot=snapshot;
+ if(!approved||!u||busy||!expectedSnapshot||expectedSnapshot.correct||!$('agree').checked)return;
+ if(!confirm('本番Firebaseの2027年1月のcutoffAtを【2026年12月1日0:00 JST】に変更します。既存の当番・回答は変更しません。実行しますか？'))return;
+ busy=true;controls();status('result','本番Firebaseの現在の状態をトランザクションで再確認中…');
+ let saved=false;
+ try{
+  const auditRef=doc(collection(db,'teams',teamId,'monthPublicationAudit'));
+  await runTransaction(db,async tx=>{
+   const [adm,month,roster]=await Promise.all([
+    tx.get(doc(db,'admins',u.uid)),tx.get(monthRef),tx.get(rosterRef)
+   ]);
+   if(auth.currentUser?.uid!==u.uid||!adm.exists()||adm.data().enabled!==true||
+      !month.exists()||month.data().publication!=='published'||
+      !roster.exists()||!roster.data().publishedMonths?.includes(MONTH))
+    throw Error('管理者権限または公開状態が変更されました。保存しません。');
+   const meta=month.data();
+   if(Number(meta.version??0)!==expectedSnapshot.version||
+      millis(meta.cutoffAt)!==expectedSnapshot.cutoffAt||
+      meta.inputState!==expectedSnapshot.inputState||
+      millis(meta.openAt)!==expectedSnapshot.openAt)
+    throw Error('別端末で1月の設定が変更されました。再確認してください。');
+   if(millis(meta.openAt)>=EXPECTED)throw Error('受付開始が締切以降です。補正を停止しました。');
+   const now=serverTimestamp();
+   tx.update(monthRef,{
+    cutoffAt:Timestamp.fromMillis(EXPECTED),
+    inputState:Date.now()>=EXPECTED?'closed':meta.inputState,
+    updatedBy:u.uid,updatedAt:now,version:expectedSnapshot.version+1
+   });
+   tx.set(auditRef,{month:MONTH,action:'enforce-jan-2027-fixed-cutoff',
+    oldCutoffAt:meta.cutoffAt??null,newCutoffAt:Timestamp.fromMillis(EXPECTED),
+    changedBy:u.uid,changedAt:now,otherMonthsModified:false});
+  });
+  saved=true;
+  status('result','✅ 1月の本番締切日時を2026年12月1日 0:00（日本時間）に保存しました。','good');
+ }catch(e){status('result',(saved?'再確認に失敗：':'保存に失敗：')+(e.code||e.message||String(e)),'bad')}
+ finally{busy=false;await load();if(saved)status('result','✅ 本番の1月締切設定を更新しました。上の現在値が正しいことを確認してください。','good')}
+};
+$('refresh').onclick=load;
+$('agree').onchange=controls;
+$('login').onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>status('auth','ログイン失敗：'+(e.code||e.message),'bad'));
+onAuthStateChanged(auth,async user=>{
+ approved=false;snapshot=null;lastUser=user?.uid||null;controls();
+ if(!user){status('auth','管理者のGoogleアカウントでログインしてください。');return}
+ if(!user.providerData?.some(p=>p.providerId==='google.com')){status('auth','Googleアカウントでのログインが必要です。','bad');return}
+ try{
+  const a=await getDocFromServer(doc(db,'admins',user.uid));
+  if(auth.currentUser?.uid!==user.uid)return;
+  if(!a.exists()||a.data().enabled!==true)throw Error('管理者として登録されていません');
+  approved=true;status('auth','✅ 管理者認証済み。本番1月の締切を確認します。','good');
+  await load();
+ }catch(e){status('auth','管理者認証失敗：'+(e.code||e.message),'bad')}
+ controls();
+});
+controls();
+</script></body></html>
