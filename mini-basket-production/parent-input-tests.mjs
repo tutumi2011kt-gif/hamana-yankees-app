@@ -1,5 +1,5 @@
 // Run with: node parent-input-tests.mjs
-import {isValidMonth,isValidDayOfMonth,canEditMonth,allowedAnswerKind,decideAnswerAction} from './parent-input-core.mjs';
+import {isValidMonth,isValidDayOfMonth,canEditMonth,JANUARY_2027_LOCK_MILLIS,allowedAnswerKind,decideAnswerAction} from './parent-input-core.mjs';
 import assert from 'node:assert/strict';
 let n=0;
 const test=(name,fun)=>{fun();n++;console.log('✅',name)};
@@ -30,3 +30,15 @@ test('valid day',()=>assert.equal(isValidDayOfMonth('2027-02','2027-02-28'),true
 test('nonexistent Feb 29',()=>assert.equal(isValidDayOfMonth('2027-02','2027-02-29'),false));
 test('different month invalid',()=>assert.equal(isValidDayOfMonth('2027-02','2027-03-01'),false));
 console.log('PASS',n);
+
+test('Jan 2027 production hard-lock instant is December 1 midnight JST',()=>assert.equal(JANUARY_2027_LOCK_MILLIS,Date.parse('2026-12-01T00:00:00+09:00')));
+test('Jan 2027 still editable just before JST midnight',()=>{
+ const delayedMetadata={...open,openAt:0,cutoffAt:Date.parse('2027-02-01T00:00:00+09:00')};
+ assert.equal(canEditMonth(delayedMetadata,JANUARY_2027_LOCK_MILLIS-1,'2027-01'),true);
+});
+test('Jan 2027 hard-lock overrides incorrect future Firestore cutoff',()=>{
+ const delayedMetadata={...open,openAt:0,cutoffAt:Date.parse('2027-02-01T00:00:00+09:00')};
+ assert.equal(canEditMonth(delayedMetadata,JANUARY_2027_LOCK_MILLIS,'2027-01'),false);
+ assert.equal(canEditMonth(delayedMetadata,JANUARY_2027_LOCK_MILLIS+1000,'2027-01'),false);
+ assert.equal(canEditMonth(delayedMetadata,JANUARY_2027_LOCK_MILLIS,'2027-02'),true);
+});
