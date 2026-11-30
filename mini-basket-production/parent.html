@@ -37,7 +37,7 @@ footer{font-size:11px;color:#76889b}.not-available{display:none}
 </main>
 <script type="module">
 import {todayTokyo,monthPlus,dayList} from './core.mjs?v=parent-input-2';
-import {canEditMonth,answerTapDecision,overlayParentAnswers} from './parent-input-core.mjs?v=4';
+import {canEditMonth,answerTapDecision,overlayParentAnswers} from './parent-input-core.mjs?v=jan-20261130-hardlock';
 import {draftChoiceForTap,choiceLabel,normalizeSubmissionChanges,MAX_CONFIRM_CHANGES} from './parent-confirm-core.mjs?v=1';
 import {swapState} from './swap-confirmation-core.mjs?v=1';
 import {PARENT_WRITES_ENABLED,ANSWER_PUBLICATION_MODE} from './parent-write-config.mjs?v=public-20261119';
@@ -66,9 +66,9 @@ function renderReview(){
 }
 function drawReviewStatus(){
  $('draft-count').textContent=stagedChoices.size?stagedChoices.size+'件を選択中（未保存）。確認画面へ進んでください。':'まだ日付を選択していません。';
- $('review-open').disabled=writing||!stagedChoices.size||!canEditMonth(monthData);
+ $('review-open').disabled=writing||!stagedChoices.size||!canEditMonth(monthData,Date.now(),selectedMonth);
  $('review-back').disabled=writing;
- $('review-submit').disabled=writing||!stagedChoices.size||!canEditMonth(monthData);
+ $('review-submit').disabled=writing||!stagedChoices.size||!canEditMonth(monthData,Date.now(),selectedMonth);
  $('review-panel').hidden=!reviewOpen;
  if(reviewOpen&&stagedChoices.size)renderReview();
 }
@@ -139,7 +139,7 @@ function renderAnswerOverview(){
 function draw(){
  // Only redraw the whole calendar when data or the edit window changes.
  // A timer still checks JST time every second, but it must not replace tap targets every second.
- lastInputWindowOpen=canEditMonth(monthData);
+ lastInputWindowOpen=canEditMonth(monthData,Date.now(),selectedMonth);
  $('calendar-title').textContent='④ '+caption(selectedMonth)+' 当番カレンダー';
  const publishedNow=published.includes(selectedMonth);
  const reply=$('reply-status');
@@ -209,7 +209,7 @@ $('mark-x').onclick=()=>{if(writing)return;selectedMode='x';draw();};
 $('mark-o').onclick=()=>{if(writing)return;selectedMode='o';draw();};
 $('months').onclick=e=>{if(writing)return;const t=e.target.closest('button[data-month]');if(t)setMonth(t.dataset.month);};
 $('calendar').onclick=e=>{
- const t=e.target.closest('button[data-day]');if(!t||t.disabled||writing||!canEditMonth(monthData))return;
+ const t=e.target.closest('button[data-day]');if(!t||t.disabled||writing||!canEditMonth(monthData,Date.now(),selectedMonth))return;
  const date=t.dataset.day,day=days.find(d=>d.date===date),person=selectedPerson,kind=selectedMode;
  const existing=overlayParentAnswers(answers,answerOverlay).find(a=>a.date===date&&a.memberId===person);
  const result=draftChoiceForTap({date,day,existing,memberId:person,uid:auth.currentUser?.uid,kind,current:stagedChoices.get(date)});
@@ -221,12 +221,12 @@ $('calendar').onclick=e=>{
  reviewOpen=false;lastSaveMessage='';draw();
 };
 $('review-open').onclick=()=>{
- if(writing||!stagedChoices.size||!canEditMonth(monthData))return;
+ if(writing||!stagedChoices.size||!canEditMonth(monthData,Date.now(),selectedMonth))return;
  reviewOpen=true;drawReviewStatus();$('review-panel').scrollIntoView({block:'nearest',behavior:'smooth'});
 };
 $('review-back').onclick=()=>{if(writing)return;reviewOpen=false;drawReviewStatus();};
 $('review-submit').onclick=async()=>{
- if(writing||!reviewOpen||!stagedChoices.size||!selectedPerson||!canEditMonth(monthData))return;
+ if(writing||!reviewOpen||!stagedChoices.size||!selectedPerson||!canEditMonth(monthData,Date.now(),selectedMonth))return;
  let changes;
  try{changes=normalizeSubmissionChanges([...stagedChoices.values()]);}catch(e){alert(e.message);return;}
  const month=selectedMonth,person=selectedPerson,uid=auth.currentUser?.uid;
@@ -240,7 +240,7 @@ $('review-submit').onclick=async()=>{
    // Firestore transaction: either all selected days are saved or none.
    const results=await Promise.all([tx.get(mRef),tx.get(rRef),...items.flatMap(c=>[tx.get(c.dayRef),tx.get(c.answerRef)])]);
    const meta=results[0],roster=results[1];
-   if(!meta.exists()||!canEditMonth(meta.data())||!roster.exists()||
+   if(!meta.exists()||!canEditMonth(meta.data(),Date.now(),month)||!roster.exists()||
       !(roster.data().publishedMonths||[]).includes(month)||
       !(roster.data().members||[]).some(n=>n.id===person&&n.status==='active'))
     throw Error('入力期間または公開状態を確認してください。');
@@ -296,7 +296,7 @@ setInterval(()=>{
   const next=options.includes(selectedMonth)?selectedMonth:options[0];
   drawMonths();
   setMonth(next);
- }else if(canEditMonth(monthData)!==lastInputWindowOpen){
+ }else if(canEditMonth(monthData,Date.now(),selectedMonth)!==lastInputWindowOpen){
   // Administrator-customized cutoffs can happen at times other than JST midnight.
   // Refresh the UI once when the window flips; Firestore request.time remains authoritative.
   draw();
