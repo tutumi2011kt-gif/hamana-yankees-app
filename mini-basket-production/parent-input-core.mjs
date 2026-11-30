@@ -6,11 +6,14 @@ export const isValidDayOfMonth = (month,date) => {
  const d=new Date(date+'T00:00:00Z');
  return Number.isFinite(d.valueOf())&&d.toISOString().slice(0,10)===date;
 };
-export function canEditMonth(metadata, nowMillis=Date.now()){
+// Hard stop for the January 2027 parent UI even if month metadata is misconfigured.
+export const JANUARY_2027_LOCK_MILLIS=jstInputCutoffMillis('2027-01');
+export function canEditMonth(metadata, nowMillis=Date.now(), targetMonth=null){
  const timestampMillis=t=>typeof t?.toMillis==='function'?t.toMillis():Number.isFinite(t)?t:NaN;
  const open=timestampMillis(metadata?.openAt),close=timestampMillis(metadata?.cutoffAt);
  return metadata?.publication==='published'&&metadata?.inputState==='open'
-   &&Number.isFinite(open)&&Number.isFinite(close)&&Number.isFinite(nowMillis)&&nowMillis>=open&&nowMillis<close;
+   &&Number.isFinite(open)&&Number.isFinite(close)&&Number.isFinite(nowMillis)&&nowMillis>=open&&nowMillis<close
+   &&(targetMonth!=='2027-01'||nowMillis<JANUARY_2027_LOCK_MILLIS);
 }
 // The selected child is *not* authenticated by selecting their name.
 export function allowedAnswerKind({kind,ownerId,memberId,dayType}){
