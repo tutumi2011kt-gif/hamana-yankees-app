@@ -2,7 +2,7 @@
 // A provisional assignment is NOT a completed duty or a published parent month.
 // The caller fetches existing month docs; this module never writes to Firebase.
 import {preliminaryPracticeDays} from './month-rollover-core.mjs';
-import {proposeFairDraft,adjustedDutyCounts} from './admin-fairness-core.mjs?v=20261122-yui';
+import {proposeFairDraft,adjustedDutyCounts} from './admin-fairness-core.mjs?v=20261130-march';
 
 export const ANNUAL_FIRST='2026-12';
 export const ANNUAL_LAST='2027-11';
@@ -59,15 +59,16 @@ export function summarizeAnnualCounts({members,records,corrections={},today,sour
  for(const month of ANNUAL_MONTHS){
   for(const row of plan.byMonth[month]||[]){
    if(row.type!=='practice')continue;
-   if(row.ownerId&&Object.prototype.hasOwnProperty.call(current,row.ownerId)&&
-     month===selectedMonth&&!canceledDates.has(row.date))current[row.ownerId]++;
+   const owner=row.confirmedSubstituteId||row.ownerId;
+   if(owner&&Object.prototype.hasOwnProperty.call(current,owner)&&
+     month===selectedMonth&&!canceledDates.has(row.date))current[owner]++;
    if(row.date<today){
     if(!completedDates.has(row.date)&&!canceledDates.has(row.date))unrecordedPast++;
     continue;
    }
    if(completedDates.has(row.date)||canceledDates.has(row.date))continue;
-   if(!row.ownerId){missingOwner++;continue;}
-   if(Object.prototype.hasOwnProperty.call(future,row.ownerId))future[row.ownerId]++;
+   if(!owner){missingOwner++;continue;}
+   if(Object.prototype.hasOwnProperty.call(future,owner))future[owner]++;
   }
  }
  return {

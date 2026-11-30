@@ -49,6 +49,63 @@ export function shouldRestorePractice({date,day,record,month}){
  return {origin:'unassigned',originalOwnerId:null};
 }
 
+function marchAllocation(list,members,eligible,projected,today){
+ const fixed=new Set(['2027-03-03','2027-03-31']);
+ const barred=new Set(['an','koharu']);
+ const ids=members.filter(m=>!barred.has(m.id)&&m.id!=='yui'&&list.some(r=>r.type==='practice'&&eligible(r).some(x=>x.id===m.id))).map(m=>m.id);
+ const count=Object.fromEntries(members.map(m=>[m.id,0]));
+ const updates=[],warnings=[],open=[];
+ const fail=message=>({updates:[],warnings:[message]});
+ for(const row of list){
+  if(row.type!=='practice'){
+   if(fixed.has(row.date))warnings.push(row.date+'：ゆいの指定日が試合・休みのため対象外');
+   continue;
+  }
+  const owner=row.confirmedSubstituteId||row.ownerId;
+  if(row.date<=today||row.activityVerified||row.confirmedSubstituteId){
+   if(owner&&Object.hasOwn(count,owner))count[owner]++;
+   if((fixed.has(row.date)&&owner!=='yui')||barred.has(owner)||(owner==='yui'&&!fixed.has(row.date)))return fail(row.date+'：確定済み担当と3月指定条件が競合しています。管理者確認が必要です');
+   continue;
+  }
+  if(fixed.has(row.date)){
+   if(!eligible(row).some(m=>m.id==='yui'))return fail(row.date+'：ゆいの指定割当が不可です。管理者確認が必要です');
+   count.yui++;
+   if(row.ownerId!=='yui')updates.push({date:row.date,from:row.ownerId||null,to:'yui'});
+   continue;
+  }
+  const candidates=eligible(row).map(m=>m.id).filter(id=>ids.includes(id));
+  if(!candidates.length)return fail(row.date+'：3月指定条件を満たす候補がいません');
+  open.push({row,candidates});
+ }
+ if(Object.values(count).some(n=>n>2))return fail('3月：確定済み当番が上限2回を超えています');
+ open.sort((a,b)=>a.candidates.length-b.candidates.length||a.row.date.localeCompare(b.row.date));
+ // If games/rest reduce the available days below the minimum, report it rather than silently relaxing the user's rules.
+ const picks=[];let visits=0;
+ function solve(i){
+  if(++visits>200000)return false;
+  const remaining=open.length-i;
+  const unmet=ids.filter(id=>count[id]===0);
+  if(unmet.length>remaining||ids.reduce((sum,id)=>sum+2-count[id],0)<remaining)return false;
+  if(unmet.some(id=>!open.slice(i).some(x=>x.candidates.includes(id))))return false;
+  if(i===open.length)return unmet.length===0;
+  const opts=open[i].candidates.filter(id=>count[id]<2).sort((a,b)=>
+   (count[a]===0?0:1)-(count[b]===0?0:1)||
+   (projected[a]+count[a])-(projected[b]+count[b])||a.localeCompare(b));
+  for(const id of opts){
+   count[id]++;picks[i]=id;
+   if(solve(i+1))return true;
+   count[id]--;
+  }
+  return false;
+ }
+ if(!solve(0))return fail('3月：指定の0回・1〜2回・固定日の条件を同時に満たせません。管理者確認が必要です');
+ for(let i=0;i<open.length;i++){
+  const {row}=open[i],to=picks[i];
+  if(row.ownerId!==to)updates.push({date:row.date,from:row.ownerId||null,to});
+ }
+ return {updates,warnings};
+}
+
 // Rebalance only an EXISTING, unlisted DRAFT month. Never touch confirmed,
 // manually verified, published, past, December, games, or rest days.
 export function proposeFairDraft({month,days,members,records,corrections={},today,priorPlans=[]}){
@@ -59,9 +116,11 @@ export function proposeFairDraft({month,days,members,records,corrections={},toda
  const totals=adjustedDutyCounts(activeIds,records,corrections,month);
  const projected={...totals.effective}, assignedDates=Object.fromEntries(members.map(m=>[m.id,[...(totals.historyDates[m.id]||[])]]));
  for(const row of priorPlans){
-  if(row.type==='practice'&&row.ownerId&&row.date<month+'-01'&&row.date>=today&&
-    Object.prototype.hasOwnProperty.call(projected,row.ownerId)){
-   projected[row.ownerId]++;assignedDates[row.ownerId].push(row.date);
+  const id=row.confirmedSubstituteId||row.ownerId;
+  if(row.type==='practice'&&id&&row.date<month+'-01'&&row.date>=today&&
+    !records.some(r=>r.date===row.date&&['completed','cancelled'].includes(r.status))&&
+    Object.prototype.hasOwnProperty.call(projected,id)){
+   projected[id]++;assignedDates[id].push(row.date);
   }
  }
  const list=days.map(d=>({...d}));
@@ -74,6 +133,16 @@ export function proposeFairDraft({month,days,members,records,corrections={},toda
  }
  const unavailable=(m,d)=>Array.isArray(m.unavailableDates)&&m.unavailableDates.includes(d);
  const eligible=r=>members.filter(m=>isDayAllowed(m,r.date,r.weekday)&&!unavailable(m,r.date));
+ if(month==='2027-03'){
+  const result=marchAllocation(list,members,eligible,projected,today);
+  const changes=new Map(result.updates.map(u=>[u.date,u.to]));
+  for(const row of list){
+   if(row.type!=='practice'||row.activityVerified||row.date<=today)continue;
+   const id=row.confirmedSubstituteId||changes.get(row.date)||row.ownerId;
+   if(Object.hasOwn(projected,id))projected[id]++;
+  }
+  return {month,...result,projected};
+ }
  const editable=list.filter(r=>r.date>today&&r.type==='practice'&&!r.activityVerified&&!r.confirmedSubstituteId);
  editable.sort((a,b)=>eligible(a).length-eligible(b).length||a.date.localeCompare(b.date));
  const updates=[],warnings=[];

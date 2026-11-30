@@ -104,12 +104,12 @@ import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged} from 'htt
 import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,runTransaction,serverTimestamp,Timestamp,deleteField} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import {ledgerTotals,buildDutyLedgerRecord} from './duty-ledger-core.mjs?v=20261121b';
 import {persistLedger} from './ledger-calendar-core.mjs?v=20261123game';
-import {adjustedDutyCounts,shouldMarkGame,shouldRestorePractice,proposeFairDraft} from './admin-fairness-core.mjs?v=20261122-yui';
+import {adjustedDutyCounts,shouldMarkGame,shouldRestorePractice,proposeFairDraft} from './admin-fairness-core.mjs?v=20261130-march';
 import {isDayAllowed} from './weekday-conditions.mjs?v=20261122-yui';
 import {auditDraft,normalizeMember} from './month-draft-core.mjs?v=20261122-yui';
 import {todayTokyo} from './core.mjs?v=admin';
 import {preliminaryPracticeDays,jstInputOpenMillis,jstInputCutoffMillis,addMonths} from './month-rollover-core.mjs?v=admin-20261120';
-import {ANNUAL_MONTHS,summarizeAnnualCounts} from './annual-counts-core.mjs?v=20261122-yui';
+import {ANNUAL_MONTHS,summarizeAnnualCounts} from './annual-counts-core.mjs?v=20261130-march';
 window.__basketManagerLoaded=true;
 const $=id=>document.getElementById(id);
 const app=initializeApp(firebaseConfig,'basket-admin-annual-dashboard'),auth=getAuth(app),db=getFirestore(app);
@@ -505,7 +505,15 @@ async function prepareFutureReview(startMonth,cause){
  for(const item of monthsData){
   const {month,meta,days}=item;
   if(month<start){priorPlans.push(...days);continue}
-  if(!meta){skipped.push(month+'（未作成）');continue}
+  if(!meta){
+   skipped.push(month+'（未作成・年間予測に反映）');
+   const base=preliminaryPracticeDays(month);
+   const result=proposeFairDraft({month,days:base,members:sources.members,records:sources.records,corrections:sources.corrections,today,priorPlans});
+   const map=new Map(result.updates.map(c=>[c.date,c.to]));
+   priorPlans.push(...base.map(row=>({...row,ownerId:map.get(row.date)??null})));
+   warnings.push(...result.warnings);
+   continue;
+  }
   if(meta.publication!=='draft'||sources.publicRoster.publishedMonths.includes(month)){
    skipped.push(month+'（公開済み・管理対象外）');priorPlans.push(...days);continue;
   }
@@ -925,14 +933,23 @@ $('feb-pub-button').onclick=async()=>{
 
 async function priorScheduledDays(month){
  const range=[];
- for(let m='2027-01';m<month;m=addMonths(m,1))range.push(m);
+ for(let m='2026-12';m<month;m=addMonths(m,1))range.push(m);
  const groups=await Promise.all(range.map(async m=>{
   const meta=await getDocFromServer(doc(db,'teams',teamId,'months',m));
-  if(!meta.exists())return [];
+  if(!meta.exists())return {month:m,rows:null};
   const snaps=await getDocsFromServer(collection(db,'teams',teamId,'months',m,'days'));
-  return snaps.docs.map(s=>({date:s.id,...s.data()}));
+  return {month:m,rows:snaps.docs.map(s=>({date:s.id,...s.data()}))};
  }));
- return groups.flat();
+ const priorPlans=[];
+ for(const {month:m,rows} of groups){
+  if(rows){priorPlans.push(...rows);continue}
+  if(m<'2027-02')continue;
+  const base=preliminaryPracticeDays(m);
+  const result=proposeFairDraft({month:m,days:base,members,records,corrections,today:todayTokyo(),priorPlans});
+  const map=new Map(result.updates.map(c=>[c.date,c.to]));
+  priorPlans.push(...base.map(row=>({...row,ownerId:map.get(row.date)??null})));
+ }
+ return priorPlans;
 }
 $('game-mode').onclick=()=>{
  if(!isAdmin||busy||readyMonth!==selectedMonth)return;
