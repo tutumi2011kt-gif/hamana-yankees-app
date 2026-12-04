@@ -3,11 +3,12 @@
 // 村松さわ: 2027-01-01開始、水・土・日。金曜は絶対不可。
 export const WEEKDAY_PROFILE_VERSION='2026-11-22';
 export const YUI_SUNDAY_START='2027-04-01';
+export const MIA_SUNDAY_START='2027-03-01';
 export const WEEKDAYS=[0,3,5,6];
 export const WEEKDAY_LABELS={0:'日',3:'水',5:'金',6:'土'};
 export const WEEKDAY_UPDATES=Object.freeze({
  wakana:{days:[0,3,5,6],preferredWeekdays:[],weekdayRule:'hard',weekdayNote:'全曜日可'},
- mia:{days:[6],preferredWeekdays:[],weekdayRule:'hard',weekdayNote:'土曜日以外は絶対不可'},
+ mia:{days:[6],preferredWeekdays:[],weekdayRule:'hard',weekdayNote:'2027年2月までは土曜のみ。2027年3月以降は日曜のみ（通常仮割当）'},
  yui:{days:[3],preferredWeekdays:[],weekdayRule:'hard',weekdayNote:'2027年3月までは水曜のみ。2027年4月以降は水曜・日曜（通常仮割当）'},
  an:{days:[0,6],preferredWeekdays:[],weekdayRule:'hard',weekdayNote:'土・日曜日以外は絶対不可'},
  mai:{days:[0,3,5,6],preferredWeekdays:[3],weekdayRule:'soft',weekdayNote:'水曜日を優先。他の曜日も可能'},
@@ -37,6 +38,9 @@ export function isDayAllowed(member,date,weekday=weekdayOf(date)){
  // Yui's fixed historic Wednesday rule changes only for automatic assignment
  // dates from April 2027 onward. Leave parent volunteer ○ independent.
  // Do not change any stored 2026/12 or 2027/01-03 assignment data.
+ // Mia's regular draft weekday switches from Saturday to Sunday on March 1.
+ // Existing confirmed duties and voluntary parent ○ are independent.
+ if(member.id==='mia')return weekday===(date>=MIA_SUNDAY_START?0:6);
  if(member.id==='yui'){
   return weekday===3||(date>=YUI_SUNDAY_START&&weekday===0);
  }

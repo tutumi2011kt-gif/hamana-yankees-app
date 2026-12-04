@@ -49,7 +49,7 @@ footer{font-size:11px;color:#6f8092;margin-top:14px}@media(max-width:500px){.mon
 <button type="button" id="feb-pub-button" class="publish-button" disabled>2月の当番表を保護者に公開する</button>
 <p id="feb-pub-status" class="status">2月の当番と公開状態を確認中です。</p>
 <a id="feb-parent-link" href="./parent.html?month=2027-02&amp;v=20261125feb" style="display:none">保護者用・2月のカレンダーを開く</a>
-</div><div class="actions" style="margin-top:9px"><button id="rebalance" type="button" disabled>⚖️ 翌月以降の再割当候補を確認</button></div><p id="rebalance-status" class="small">翌月・翌々月を優先して候補を計算します。<b>「候補を承認」を押すまで、翌月以降の当番は変更されません。</b></p></section>
+</div><div class="actions" style="margin-top:9px"><button id="rebalance" type="button" disabled>⚖️ 翌月以降の再割当候補を確認</button></div><p id="rebalance-status" class="small">みあ：2月まで土曜、3月以降は日曜のみ。2月を選ぶと3〜11月の未公開当番を再計算できます。<b>「候補を承認」を押すまで、翌月以降の当番は変更されません。</b></p></section>
 <section id="review-panel" class="card" hidden aria-live="polite"><h2>📋 翌月以降の再割当候補を確認</h2>
 <p class="small">変更先の月が未公開で、まだ管理者が確認していない当番だけが対象です。候補が合わなければ「今回は変更しない」を選べます。</p>
 <div id="review-summary" class="status review-summary"></div>
@@ -104,12 +104,12 @@ import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged} from 'htt
 import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,runTransaction,serverTimestamp,Timestamp,deleteField} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import {ledgerTotals,buildDutyLedgerRecord} from './duty-ledger-core.mjs?v=20261121b';
 import {persistLedger} from './ledger-calendar-core.mjs?v=20261123game';
-import {adjustedDutyCounts,shouldMarkGame,shouldRestorePractice,proposeFairDraft} from './admin-fairness-core.mjs?v=20261130-march';
-import {isDayAllowed} from './weekday-conditions.mjs?v=20261122-yui';
+import {adjustedDutyCounts,shouldMarkGame,shouldRestorePractice,proposeFairDraft} from './admin-fairness-core.mjs?v=20261204-mia';
+import {isDayAllowed} from './weekday-conditions.mjs?v=20261204-mia';
 import {auditDraft,normalizeMember} from './month-draft-core.mjs?v=20261122-yui';
 import {todayTokyo} from './core.mjs?v=admin';
 import {preliminaryPracticeDays,jstInputOpenMillis,jstInputCutoffMillis,addMonths} from './month-rollover-core.mjs?v=admin-20261120';
-import {ANNUAL_MONTHS,summarizeAnnualCounts} from './annual-counts-core.mjs?v=20261130-march';
+import {ANNUAL_MONTHS,summarizeAnnualCounts} from './annual-counts-core.mjs?v=20261204-mia';
 window.__basketManagerLoaded=true;
 const $=id=>document.getElementById(id);
 const app=initializeApp(firebaseConfig,'basket-admin-annual-dashboard'),auth=getAuth(app),db=getFirestore(app);
@@ -155,7 +155,7 @@ function renderCounts(){
  $('member-counts').innerHTML=members.map(m=>{
   const delta=corrections[m.id]||0,done=totals.effective[m.id],scheduled=(annual?.selectedMonth||selected)[m.id],
    future=annual?.future?.[m.id],combined=annual?.overall?.[m.id],carry=totals.carry[m.id];
-  return '<tr><td><b>'+esc(m.name)+'</b></td><td class="count-number">'+scheduled+'</td>'+
+  return '<tr><td><b>'+esc(m.name)+'</b>'+(m.id==='mia'?'<div class="count-notes">3月〜日曜のみ</div>':'')+'</td><td class="count-number">'+scheduled+'</td>'+
    '<td><div class="spinner"><b>'+done+'</b><div class="arrows">'+
    '<button type="button" data-count-id="'+esc(m.id)+'" data-delta="1" aria-label="'+esc(m.name)+' の実施回数を増やす" '+(busy?'disabled':'')+'>△</button>'+
    '<button type="button" data-count-id="'+esc(m.id)+'" data-delta="-1" aria-label="'+esc(m.name)+' の実施回数を減らす" '+(busy||done<=0?'disabled':'')+'>▽</button></div></div>'+

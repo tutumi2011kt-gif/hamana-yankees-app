@@ -33,7 +33,7 @@ footer{font-size:11px;color:#718095}
 </div>
 <div class="field"><label class="top">仮当番で自動割り当て可能な曜日</label>
 <div class="radio"><label><input type="radio" name="day-mode" value="unknown"> 未確認</label><label><input type="radio" name="day-mode" value="set"> 曜日を設定</label></div>
-<div class="weekdays" id="weekday-inputs"></div><p class="muted">この制限は仮当番の自動作成に適用します。本人が自発的に「○ 交代可能」を付ける曜日は制限しません。</p></div>
+<div class="weekdays" id="weekday-inputs"></div><p class="muted">この制限は仮当番の自動作成に適用します。みあは2027年2月まで土曜、3月以降は日曜のみの時期別条件を適用します。本人が自発的に「○ 交代可能」を付ける曜日は制限しません。</p></div>
 <details><summary>個別の希望日・不可日（必要な場合）</summary>
 <div class="field"><label class="top" for="preferredDates">当番希望日</label><textarea id="preferredDates" class="input" placeholder="2027-01-06&#10;2027-01-13"></textarea></div>
 <div class="field"><label class="top" for="unavailableDates">当番不可日</label><textarea id="unavailableDates" class="input" placeholder="2027-01-10&#10;2027-01-17"></textarea></div>
@@ -63,7 +63,7 @@ const notify=(message,type='')=>{$('form-feedback').textContent=message;$('form-
 const canEdit=()=>admin&&selected&&!working;
 function renderList(){
  $('members-list').innerHTML=members.map(m=>{
-  const wd=m.days===null?'曜日未確認':m.days.map(x=>DAY_OPTIONS.find(d=>d[1]===x)?.[0]||'?').join('・');
+  const wd=m.days===null?'曜日未確認':m.id==='mia'?'2月まで土曜／3月から日曜のみ':m.days.map(x=>DAY_OPTIONS.find(d=>d[1]===x)?.[0]||'?').join('・');
   const state=m.status==='active'?'在籍中':m.status==='paused'?'当番休止中':'退団済み';
   return '<div class="member"><div><b>'+esc(m.name)+'</b><small>'+esc(state)+' ／ '+m.grade+'年 ／ '+esc(wd)+'</small></div><button type="button" data-id="'+esc(m.id)+'" '+(admin?'':'disabled')+'>編集</button></div>';
  }).join('');

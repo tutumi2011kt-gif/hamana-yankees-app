@@ -95,3 +95,10 @@ test('Auto draft may assign Sawa only on Wed, Sat, Sun from Jan 2027',()=>{
  assert.ok(Object.values(dec.assignments).every(id=>id!=='sawa'));
 });
 console.log('PASS '+n+' weekday rule tests');
+
+// Date-effective change: existing February Saturday assignments remain valid.
+test('Mia switches to Sunday only from 2027-03-01',()=>{
+ const mia=byId.mia;
+ for(const [date,expected] of [['2027-02-27',true],['2027-02-28',false],['2027-03-06',false],['2027-03-07',true],['2027-03-10',false],['2027-03-12',false],['2027-11-07',true],['2027-11-06',false]])assert.equal(isDayAllowed(mia,date),expected,date);
+ assert.equal(isDayAllowed({...mia,status:'paused'},'2027-03-07'),false);
+});
