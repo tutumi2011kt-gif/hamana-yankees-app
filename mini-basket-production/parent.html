@@ -52,7 +52,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const key='mini-basket-parent-name-1';
 // A方式：回答は保存後に即時全員へ反映。公開まで書き込みスイッチは無効。
 let displayedClockMonth=todayTokyo().slice(0,7);
-let options=[monthPlus(displayedClockMonth,1),monthPlus(displayedClockMonth,2),monthPlus(displayedClockMonth,3)];
+const requestedMonth=new URLSearchParams(location.search).get('month');
+let options=[...(requestedMonth===displayedClockMonth?[displayedClockMonth]:[]),monthPlus(displayedClockMonth,1),monthPlus(displayedClockMonth,2),monthPlus(displayedClockMonth,3)];
 let selectedMonth=(options.includes(new URLSearchParams(location.search).get('month'))?new URLSearchParams(location.search).get('month'):options[0]),selectedPerson=localStorage.getItem(key)||'',selectedMode='x',names=[],published=[],monthData=null,days=[],answers=[],unsubscribeMonth=[],unsubscribeRoster=null,token=0,writing=false,lastSaveMessage='',ready={meta:false,days:false,answers:false},lastInputWindowOpen=null;
 const answerOverlay=new Map();
 const stagedChoices=new Map();
@@ -162,15 +163,15 @@ function draw(){
  for(let x=0;x<first;x++)calendar+='<div class="day empty"></div>';
  for(const day of dayList(selectedMonth)){
   const date=day.date,n=Number(date.slice(-2)),d=dayMap[date],marks=markMap[date]||[];
-  const isPractice=d?.type==='practice',isGame=d?.type==='game';
+  const isPractice=d?.type==='practice',isGame=d?.type==='game',isRest=d?.type==='rest';
   const swap=swapState(d,marks);
   const owner=isPractice?(people[d.ownerId]||'担当未登録'):'';
   const ownerLabel=swap.needsSwap?owner+' ×':owner;
   // Public metadata for cancelled games; private duty ledger stays admin-only.
-  const cancelledOwner=isGame&&d?.cancelledOwnerId?(people[d.cancelledOwnerId]||''):'';
+  const cancelledOwner=(isGame||isRest)&&d?.cancelledOwnerId?(people[d.cancelledOwnerId]||''):'';
   const gameTitle=isGame&&typeof d?.eventTitle==='string'&&d.eventTitle.trim()?d.eventTitle.trim():'試合';
   const gameLocation=isGame&&typeof d?.eventLocation==='string'?d.eventLocation.trim():'';
-  const label=isGame?'🏀 '+gameTitle:ownerLabel;
+  const label=isGame?'🏀 '+gameTitle:isRest?(d.eventTitle||'練習なし'):ownerLabel;
   const existing=marks.find(a=>a.memberId===selectedPerson);
   const tap=answerTapDecision({day:d,existing,kind:selectedMode,memberId:selectedPerson,
     uid:auth.currentUser?.uid,canWrite});
@@ -188,9 +189,10 @@ function draw(){
     (eligible?' tap-'+selectedMode:'');
   calendar+='<button type="button" class="'+cls+'" '+(eligible?'data-day="'+esc(date)+'"':'disabled')+
    ' aria-label="'+esc(date+' '+(label||'当番なし')+(eligible?' '+(tap.action==='different-device'?'別端末の回答：管理者に相談':isOwnCancel?(selectedMode==='x'?'×を取り消す':'○を取り消す'):(selectedMode==='x'?'×を登録する':'○を登録する'))+selectedMark:''))+'"><span class="num '+(day.weekday===0?'sun':day.weekday===6?'sat':'')+'">'+n+'</span>'+
-   (isGame&&cancelledOwner?'<span class="cancelled-owner">'+esc(cancelledOwner)+'</span>':'')+
+   ((isGame||isRest)&&cancelledOwner?'<span class="cancelled-owner">'+esc(cancelledOwner)+'</span>':'')+
    (label?'<span class="owner">'+esc(label)+'</span>':'')+
    (isGame&&gameLocation?'<span class="game-location">'+esc(gameLocation)+'</span>':'')+
+   ((isGame||isRest)?'<span class="minor">当番なし</span>':'')+
    (d?.traineeIds?.length?'<span class="minor">教習：'+d.traineeIds.map(id=>esc(people[id]||id)).join('・')+'</span>':'')+
    extras+(staged?'<span class="pending-hint">未確定：'+esc(choiceLabel(staged))+'</span>':isOwnCancel?'<span class="cancel-hint">取消を選択できます</span>':'')+'</button>';
 

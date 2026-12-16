@@ -215,10 +215,11 @@ function showDays(){
  for(let i=1;i<=end;i++){
   const date=selectedMonth+'-'+String(i).padStart(2,'0'),d=map.get(date);
   const type=d?.type||'',owner=d?.ownerId?(byId[d.ownerId]||'担当ID未確認'):'';
-  const label=type==='practice'?'練習':type==='game'?'🏀試合':type==='rest'?'休み':'';
+  const label=type==='practice'?'練習':type==='game'?'🏀 '+(d.eventTitle||'試合'):type==='rest'?(d.eventTitle||'休み'):'';
   const clickGame=!previewing&&gameMode&&!busy&&readyMonth===selectedMonth&&(type==='practice'||type==='game');
   html+=(clickGame?'<button type="button" data-game-date="'+esc(date)+'" class="day '+esc(type)+' game-pick" aria-label="'+esc(date)+(type==='game'?' を元の練習・当番に戻す':' を試合に変更')+'">':'<div class="day '+esc(type)+(previewing?' preview':'')+'">')+'<span class="date">'+i+'</span>'+
    (label?'<span class="note">'+esc(label)+'</span>':'')+
+   (type==='game'&&d.eventLocation?'<span class="note">'+esc(d.eventLocation)+'</span>':'')+
     (previewing&&d?'<span class="note">未保存</span>':'')+
    (clickGame&&type==='game'?'<span class="note">↩ 練習に戻す</span>':'')+
    (owner?'<span class="owner">'+esc(owner)+'</span>':'')+

@@ -1,0 +1,42 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>12月20日・30日の当番変更</title><style>body{font:16px/1.7 -apple-system,BlinkMacSystemFont,sans-serif;color:#21384f;background:#f4f8fb;margin:0}main{max-width:640px;margin:auto;padding:20px}.card{background:white;padding:18px;border:1px solid #d9e4ee;border-radius:12px}button,a{display:block;padding:12px;margin:12px 0;border-radius:8px;font:inherit}button{background:#215c89;color:white;border:0;width:100%}button:disabled{opacity:.45}a{color:#215c89}#status{white-space:pre-wrap;background:#eef4f9;padding:12px;border-radius:8px}</style></head><body><main><h1>🏀 12月20日・30日の変更</h1><div class="card"><p>12/20（日）：<s>あん</s> → 5年生大会・当番なし<br>12/30（水）：<s>こはる</s> → 練習なし・当番なし</p><p>両日の取消を繰越待ちとして台帳に記録します。ほかの日・既存回答・公開設定は変更しません。</p><button id="login">Google管理者ログイン</button><button id="save" disabled>確認して2日分を本番に保存</button><p id="status" role="status">管理者認証を確認中です。</p><a href="./parent.html?month=2026-12&amp;v=20261216">保護者用12月カレンダー</a><a href="./admin-dashboard.html?month=2026-12">年間当番管理画面</a></div></main><script type="module">
+import {firebaseConfig,teamId} from './firebase-config.mjs';
+import {todayTokyo} from './core.mjs';
+import {buildDutyLedgerRecord} from './duty-ledger-core.mjs';
+import {calendarState,stableSignature} from './ledger-calendar-core.mjs';
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
+import {getFirestore,doc,collection,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+const app=initializeApp(firebaseConfig,'basket-admin-annual-dashboard'),auth=getAuth(app),db=getFirestore(app);
+const $=id=>document.getElementById(id),base='teams/'+teamId,month='2026-12';
+const changes=[{date:'2026-12-20',owner:'an',name:'あん',reason:'game',title:'5年生大会'},{date:'2026-12-30',owner:'koharu',name:'こはる',reason:'rest',title:'練習なし'}];
+const refs=changes.map(c=>({day:doc(db,base,'months',month,'days',c.date),ledger:doc(db,base,'dutyLedger',c.date),member:doc(db,base,'members',c.owner),audit:doc(collection(db,base,'dutyLedgerAudit'))}));
+const metaRef=doc(db,base,'months',month),rosterRef=doc(db,base,'public','roster');
+let approved=false,busy=false;
+function status(s){$('status').textContent=s}
+function controls(){$('save').disabled=!approved||busy;$('login').hidden=!!auth.currentUser}
+function checkAdmin(a,u){if(auth.currentUser?.uid!==u.uid||!a.exists()||a.data().enabled!==true||!u.providerData?.some(p=>p.providerId==='google.com'))throw Error('管理者権限を確認できません');}
+function verifyMonth(m,r){if(!m.exists()||m.data().publication!=='published'||!r.exists()||!r.data().publishedMonths?.includes(month))throw Error('公開済み12月の当番表が確認できません。変更しません。')}
+function already(day,ledger,c){return day.type===c.reason&&day.ownerId==null&&day.confirmedSubstituteId==null&&day.eventTitle===c.title&&day.cancelledOwnerId===c.owner&&ledger?.status==='cancelled'&&ledger.reason===c.reason&&ledger.scheduledOwnerId===c.owner&&ledger.calendarBefore?.ownerId===c.owner&&stableSignature(calendarState(day))===stableSignature(ledger.calendarAfter)}
+// Narrow explicit December correction: only these two future dates and known original owners.
+// The generic December lock in ledger-calendar-core remains intact.
+function plan(day,ledger,c,today){
+ if(already(day,ledger,c))return null;
+ if(c.date<today||day.type!=='practice'||day.ownerId!==c.owner||day.confirmedSubstituteId||day.gameBefore||ledger)throw Error(c.date+' の担当または台帳が想定と異なります。上書きしません。');
+ const record=buildDutyLedgerRecord({date:c.date,status:'cancelled',scheduledOwnerId:c.owner,reason:c.reason,carryState:'pending',note:c.title},[c.owner],today);
+ const before=calendarState(day),after={type:c.reason,ownerId:null,confirmedSubstituteId:null,ledgerCancellationRevision:1};
+ return {patch:{...after,eventTitle:c.title,eventLocation:'',cancelledOwnerId:c.owner,activityVerified:false},record:{...record,calendarBefore:before,calendarAfter:after,revision:1,publicGameCancellation:{previousEventTitle:day.eventTitle??null,previousEventLocation:day.eventLocation??null,previousCancelledOwnerId:day.cancelledOwnerId??null,previousActivityVerified:day.activityVerified??null}}};
+}
+$('login').onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>status('ログイン失敗：'+e.message));
+onAuthStateChanged(auth,async u=>{approved=false;controls();if(!u){status('管理者ログインしてください。');return;}try{checkAdmin(await getDocFromServer(doc(db,'admins',u.uid)),u);approved=true;status('管理者認証済み。保存ボタンで当日の最新データを照合し、2日分を一括更新します。');}catch(e){status('認証失敗：'+e.message)}controls()});
+$('save').onclick=async()=>{const u=auth.currentUser;if(!approved||busy||!u)return;if(!confirm('12月20日を5年生大会、30日を練習なしに変更し、あん・こはるの当番を取消・繰越待ちにします。実行しますか？'))return;busy=true;controls();let committed=false;try{
+ const admin=doc(db,'admins',u.uid);
+ await runTransaction(db,async tx=>{
+  const snaps=await Promise.all([tx.get(admin),tx.get(metaRef),tx.get(rosterRef),...refs.flatMap(r=>[tx.get(r.day),tx.get(r.ledger),tx.get(r.member)])]);checkAdmin(snaps[0],u);verifyMonth(snaps[1],snaps[2]);
+  const plans=changes.map((c,i)=>{const [d,l,m]=snaps.slice(3+i*3,6+i*3);if(!d.exists()||!m.exists())throw Error(c.date+' のデータが見つかりません');return plan(d.data(),l.exists()?l.data():null,c,todayTokyo())});
+  for(let i=0;i<plans.length;i++){const p=plans[i];if(!p)continue;const c=changes[i],r=refs[i],now=serverTimestamp();tx.update(r.day,{...p.patch,updatedAt:now});tx.set(r.ledger,{...p.record,updatedAt:now,updatedBy:u.uid});tx.set(r.audit,{action:'manager-explicit-december-cancellation',date:c.date,originalOwnerId:c.owner,calendarBefore:p.record.calendarBefore,calendarAfter:p.record.calendarAfter,updatedAt:now,updatedBy:u.uid})}
+ });
+ committed=true;
+ const snaps=await Promise.all(refs.flatMap(r=>[getDocFromServer(r.day),getDocFromServer(r.ledger)]));if(!changes.every((c,i)=>snaps[i*2].exists()&&snaps[i*2+1].exists()&&already(snaps[i*2].data(),snaps[i*2+1].data(),c)))throw Error('保存後の確認結果が一致しません');
+ status('✅ 2日分の本番データと繰越記録を確認しました。12月20日：5年生大会／12月30日：練習なし。ほかの日・公開・回答は変更していません。');
+ }catch(e){status((committed?'保存後の確認失敗：':'変更を保存できませんでした：')+(e.code||'')+' '+e.message)}finally{busy=false;controls()}};
+</script></body></html>
