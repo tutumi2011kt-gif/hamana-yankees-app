@@ -32,7 +32,7 @@ footer{font-size:11px;color:#6f8092;margin-top:14px}@media(max-width:500px){.mon
 <div id="calendar" class="calendar" aria-live="polite"></div>
 <p id="calendar-feedback" class="small">カレンダーを読み込み中です。データが確認できない日には担当者名を表示しません。</p>
 <div class="actions" style="margin-top:7px"><button id="calendar-retry" type="button" style="display:none">🔄 この月のカレンダーを再読み込み</button></div>
-<p class="small">水色：練習・当番あり／薄橙：試合・当番なし／灰色：休み。保存されていない月は未保存の仮候補を表示します。データ取得に失敗した場合、担当者名は推測しません。</p><div class="actions"><button type="button" id="game-mode" class="primary" disabled>🏀 試合</button><button type="button" id="game-cancel" disabled>選択を解除</button></div><p id="game-status" class="status">「🏀 試合」を押して練習日を選ぶと試合へ変更、試合日を選ぶと元の練習・当番へ戻します。</p>
+<p class="small">水色：練習・当番あり／薄橙：試合・当番なし／灰色：休み。保存されていない月は未保存の仮候補を表示します。データ取得に失敗した場合、担当者名は推測しません。</p><div class="actions"><button type="button" id="game-mode" class="primary" disabled>🏀 試合</button><button type="button" id="rest-mode" disabled>練習中止</button><button type="button" id="game-cancel" disabled>選択を解除</button></div><p id="game-status" class="status">「🏀 試合」を押して練習日を選ぶと試合へ変更、試合日を選ぶと元の練習・当番へ戻します。</p>
 <details id="history-panel" style="margin:12px 0" open hidden><summary style="font-weight:800;cursor:pointer">📚 選択月の当番履歴（取消・実施記録）</summary>
 <p id="history-summary" class="status" role="status"></p>
 <div class="scroll"><table class="annual-count-table" style="min-width:520px"><thead><tr><th>日付</th><th>活動予定</th><th>担当・取消前</th><th>実際の実施・繰越</th></tr></thead><tbody id="history-rows"></tbody></table></div>
@@ -107,8 +107,8 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase
 import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,runTransaction,serverTimestamp,Timestamp,deleteField} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import {ledgerTotals,buildDutyLedgerRecord} from './duty-ledger-core.mjs?v=20261121b';
-import {persistLedger} from './ledger-calendar-core.mjs?v=20261216-gamefix';
-import {adjustedDutyCounts,shouldMarkGame,shouldRestorePractice,proposeFairDraft} from './admin-fairness-core.mjs?v=20261216-gamefix';
+import {persistLedger} from './ledger-calendar-core.mjs?v=20261216-rest';
+import {adjustedDutyCounts,shouldMarkGame,shouldRestorePractice,proposeFairDraft} from './admin-fairness-core.mjs?v=20261216-rest';
 import {isDayAllowed} from './weekday-conditions.mjs?v=20261204-mia';
 import {auditDraft,normalizeMember} from './month-draft-core.mjs?v=20261122-yui';
 import {todayTokyo} from './core.mjs?v=admin';
@@ -130,7 +130,7 @@ function resetPrivate(){
  draftPreview=null;draftExpanded=false;draftBusy=false;draftFeedback='';febPublishBusy=false;febPublishMessage='';$('feb-pub-consent').checked=false;$('feb-publication').hidden=true;$('draft-agree').checked=false;$('draft-panel').hidden=true;
  isAdmin=false;members=[];records=[];roster=null;monthsMeta={};selectedDays=[];readyMonth=null;gameMode=false;corrections={};lastCountFeedback='';pendingReview=null;reviewBusy=false;requestToken++;
  $('review-panel').hidden=true;
- $('game-mode').disabled=true;$('rebalance').disabled=true;
+ $('game-mode').disabled=true;$('rest-mode').disabled=true;$('rebalance').disabled=true;
  renderCalendarDatesOnly(selectedMonth);setCalendarFeedback('管理者ログイン後に担当者を読み込みます。');$('member-counts').textContent='';$('month-actions').textContent='';
  status('counts-status','管理者ログインが必要です。');status('month-status','管理者ログインが必要です。');
  $('refresh').disabled=true;renderMonths();
@@ -244,12 +244,12 @@ function showDays(){
   const ledger=records.find(r=>r.date===date);
   const oldOwner=(type==='game'||type==='rest')?(d.cancelledOwnerId||(ledger?.status==='cancelled'?ledger.scheduledOwnerId:null)):null;
   const effectiveOwner=d?.confirmedSubstituteId||d?.ownerId;
-  const clickGame=!previewing&&gameMode&&!busy&&readyMonth===selectedMonth&&date>=todayTokyo()&&(type==='practice'||type==='game');
-  html+=(clickGame?'<button type="button" data-game-date="'+esc(date)+'" class="day '+esc(type)+' game-pick" aria-label="'+esc(date)+(type==='game'?' を元の練習・当番に戻す':' を試合に変更')+'">':'<div class="day '+esc(type)+(previewing?' preview':'')+'">')+'<span class="date">'+i+'</span>'+
+  const clickGame=!previewing&&gameMode&&!busy&&readyMonth===selectedMonth&&date>=todayTokyo()&&(type==='practice'||type===gameMode);
+  html+=(clickGame?'<button type="button" data-game-date="'+esc(date)+'" class="day '+esc(type)+' game-pick" aria-label="'+esc(date)+(type===gameMode?' を元の練習・当番に戻す':gameMode==='rest'?' を練習中止に変更':' を試合に変更')+'">':'<div class="day '+esc(type)+(previewing?' preview':'')+'">')+'<span class="date">'+i+'</span>'+
    (label?'<span class="note">'+esc(label)+'</span>':'')+
    (type==='game'&&d.eventLocation?'<span class="note">'+esc(d.eventLocation)+'</span>':'')+
     (previewing&&d?'<span class="note">未保存</span>':'')+
-   (clickGame&&type==='game'?'<span class="note">↩ 練習に戻す</span>':'')+
+   (clickGame&&type===gameMode?'<span class="note">↩ 練習に戻す</span>':'')+
    (oldOwner?'<span class="owner" style="text-decoration:line-through;color:#93656b">'+esc(byId[oldOwner]||oldOwner)+'</span><span class="note">当番なし</span>':'')+
    (owner?'<span class="owner">'+esc(byId[effectiveOwner]||owner)+'</span>':'')+
    (type==='practice'&&ledger?.status==='completed'?'<span class="note">実施：'+esc(byId[ledger.actualOwnerId]||ledger.actualOwnerId)+'</span>':'')+
@@ -359,11 +359,11 @@ function renderActions(){
  $('month-actions').innerHTML='<button class="action green" type="button" id="month-review">✅ 当番表を確認・確定・公開</button>';
  $('month-review').disabled=busy||draftBusy||readyMonth!==selectedMonth||selectedMonth==='2026-12';
  const allowed=isAdmin&&!busy&&!draftBusy&&readyMonth===selectedMonth&&info?.exists===true;
- $('game-mode').disabled=!allowed||!selectedDays.some(d=>d.date>=todayTokyo()&&['practice','game'].includes(d.type));$('game-cancel').disabled=!allowed||!gameMode;
- $('game-mode').className='primary'+(gameMode?' mode-on':'');
+ $('game-mode').disabled=!allowed||!selectedDays.some(d=>d.date>=todayTokyo()&&['practice','game'].includes(d.type));$('rest-mode').disabled=!allowed||!selectedDays.some(d=>d.date>=todayTokyo()&&['practice','rest'].includes(d.type));$('game-cancel').disabled=!allowed||!gameMode;
+ $('game-mode').className='primary'+(gameMode==='game'?' mode-on':'');$('rest-mode').className=gameMode==='rest'?'mode-on':'';
  $('rebalance').disabled=!allowed||selectedMonth>='2027-11';
  if(gameMode||!['status good','status bad'].includes($('game-status').className))
-  $('game-status').textContent=gameMode?'🏀 試合モード：練習日を押すと試合へ、試合日を押すと元の練習・当番へ戻します。':'「🏀 試合」を押して当日以降の日付を選択すると、練習と試合を切り替えられます。過去の日程は保持します。';
+  $('game-status').textContent=gameMode==='rest'?'練習中止モード：練習日を押すと中止、記録のある中止日を押すと元に戻せます。':gameMode==='game'?'🏀 試合モード：練習日を押すと試合へ、試合日を押すと元に戻せます。':'「🏀 試合」または「練習中止」を押して当日以降の日付を選択してください。過去の日程は保持します。';
  $('draft-panel').hidden=!draftExpanded;
  $('draft-editor').hidden=!(draftExpanded&&draftable&&draftPreview?.month===selectedMonth&&!info?.exists);
  if(draftExpanded){
@@ -387,7 +387,7 @@ function renderActions(){
 }
 async function chooseMonth(m){
  if(!months.includes(m))return;
- selectedMonth=m;calendarLoadFailed=false;draftPreview=null;draftExpanded=false;draftFeedback='';febPublishMessage='';$('feb-pub-consent').checked=false;$('draft-agree').checked=false;$('draft-panel').hidden=true;gameMode=false;$('game-status').className='status';renderMonths();readyMonth=null;selectedDays=[];showDays();renderCounts();$('game-mode').disabled=true;$('rebalance').disabled=true;
+ selectedMonth=m;calendarLoadFailed=false;draftPreview=null;draftExpanded=false;draftFeedback='';febPublishMessage='';$('feb-pub-consent').checked=false;$('draft-agree').checked=false;$('draft-panel').hidden=true;gameMode=false;$('game-status').className='status';renderMonths();readyMonth=null;selectedDays=[];showDays();renderCounts();$('game-mode').disabled=true;$('rest-mode').disabled=true;$('rebalance').disabled=true;
  const version=++requestToken;
  if(!isAdmin)return;
  status('month-status',m+' の最新当番表を読み込み中…');
@@ -1028,21 +1028,23 @@ async function priorScheduledDays(month){
 }
 $('game-mode').onclick=()=>{
  if(!isAdmin||busy||readyMonth!==selectedMonth||$('game-mode').disabled)return;
- gameMode=!gameMode;$('game-status').className='status';showDays();renderActions();
+ gameMode=gameMode==='game'?false:'game';$('game-status').className='status';showDays();renderActions();
 };
+$('rest-mode').onclick=()=>{if(!isAdmin||busy||readyMonth!==selectedMonth||$('rest-mode').disabled)return;gameMode=gameMode==='rest'?false:'rest';$('game-status').className='status';showDays();renderActions();};
 $('game-cancel').onclick=()=>{gameMode=false;$('game-status').className='status';showDays();renderActions()};
 $('calendar').addEventListener('click',async event=>{
  const b=event.target.closest('button[data-game-date]');
  if(!b||busy||!isAdmin||!gameMode||readyMonth!==selectedMonth)return;
  const date=b.dataset.gameDate,day=selectedDays.find(d=>d.date===date),original=records.find(r=>r.date===date);
  if(date<todayTokyo()){status('game-status','過去の日程は変更できません。','bad');return;}
- if(day?.type==='game'){
+ const reason=gameMode==='rest'?'rest':'game',eventLabel=reason==='rest'?'練習中止':'試合';
+ if(day?.type===reason){
   let prior;
-  try{prior=shouldRestorePractice({date,day,record:original,month:selectedMonth,today:todayTokyo()});}
+  try{prior=shouldRestorePractice({date,day,record:original,month:selectedMonth,today:todayTokyo(),reason});}
   catch(error){status('game-status','練習へ戻せません：'+error.message,'bad');return;}
   const who=prior.originalOwnerId?(members.find(m=>m.id===prior.originalOwnerId)?.name||prior.originalOwnerId):'担当者未設定';
-  if(!confirm(date+' の試合を取り消し、以前の練習に戻しますか？\n元の担当者：'+who+
-    (prior.origin==='ledger'?'\nこの試合による繰越待ちも取り消します。':'')+
+  if(!confirm(date+' の'+eventLabel+'を取り消し、以前の練習に戻しますか？\n元の担当者：'+who+
+    (prior.origin==='ledger'?'\nこの取消による繰越待ちも取り消します。':'')+
     '\n\n翌月以降に承認済みの当番変更は自動では戻しません。'))return;
   const chosen=selectedMonth,user=auth.currentUser;
   if(!user)return;
@@ -1068,15 +1070,15 @@ $('calendar').addEventListener('click',async event=>{
      if(daySignature({date,...daySnap.data()})!==daySignature(day)||
        JSON.stringify(daySnap.data().gameBefore??null)!==JSON.stringify(day.gameBefore??null))
       throw Error('試合日の情報が別の端末で変更されています。再読み込みしてください');
-     const current=shouldRestorePractice({date,day:daySnap.data(),record:null,month:chosen,today:todayTokyo()});
+     const current=shouldRestorePractice({date,day:daySnap.data(),record:null,month:chosen,today:todayTokyo(),reason});
      if(current.origin!=='unassigned')throw Error('元の当番情報が確認できません');
      tx.update(dayRef,{type:'practice',ownerId:null,
       confirmedSubstituteId:daySnap.data().gameBefore.confirmedSubstituteId??null,
       ledgerCancellationRevision:daySnap.data().gameBefore.ledgerCancellationRevision??null,
-      gameBefore:deleteField(),gameRecordedBy:deleteField(),gameRecordedAt:deleteField(),
+      eventTitle:daySnap.data().gameBefore.eventTitle??deleteField(),eventLocation:daySnap.data().gameBefore.eventLocation??deleteField(),gameBefore:deleteField(),gameRecordedBy:deleteField(),gameRecordedAt:deleteField(),
       updatedAt:serverTimestamp()});
      tx.set(doc(collection(db,'teams',teamId,'dutyLedgerAudit')),{
-      action:'restore-game-with-no-owner',date,previousType:'game',nextType:'practice',
+      action:'restore-game-with-no-owner',date,previousType:reason,nextType:'practice',
       updatedBy:user.uid,updatedAt:serverTimestamp()});
     });
    }
@@ -1106,7 +1108,7 @@ $('calendar').addEventListener('click',async event=>{
  try{proposed=shouldMarkGame({date,day,record:original,month:selectedMonth,today:todayTokyo()});}
  catch(e){status('game-status','変更不可：'+e.message,'bad');return;}
  const name=members.find(m=>m.id===proposed.originalOwnerId)?.name||'未割当';
- if(!confirm(date+' の練習を「試合・当番なし」に変更しますか？\n現在の当番：'+name+
+ if(!confirm(date+' の練習を「'+eventLabel+'・当番なし」に変更しますか？\n現在の当番：'+name+
   '\n\n担当者の元記録を残し、当番実施回数には加算しません。'+
   (proposed.carryPending?'\n取消分は繰越待ちに記録します。':'')+
   '\n翌月以降の再割当候補を表示します。管理者が承認するまで保存しません。'+
@@ -1115,13 +1117,13 @@ $('calendar').addEventListener('click',async event=>{
  if(!user)return;
  busy=true;gameMode=false;renderActions();showDays();
  let gameSaved=false;
- status('game-status','⏳ 試合・当番取消と繰越記録を保存中…');
+ status('game-status','⏳ '+eventLabel+'・当番取消と繰越記録を保存中…');
  try{
   if(proposed.originalOwnerId){
    const record=buildDutyLedgerRecord({
     date,status:'cancelled',scheduledOwnerId:proposed.originalOwnerId,
-    actualOwnerId:null,reason:'game',carryState:'pending',carryResolvedDate:null,
-    note:'年間管理画面から試合に変更',traineeIds:[]
+    actualOwnerId:null,reason,carryState:'pending',carryResolvedDate:null,
+    note:'年間管理画面から'+eventLabel+'に変更',traineeIds:[]
    },members.map(m=>m.id),todayTokyo());
    await persistLedger({api:{doc,collection,runTransaction,serverTimestamp,deleteField},db,teamId,
     uid:user.uid,date,record,expected:original??null,expectedDay:day,
@@ -1142,10 +1144,10 @@ $('calendar').addEventListener('click',async event=>{
      throw Error('当番表が変更されています。再読み込みしてください');
     if(date<todayTokyo())throw Error('過去の日程は変更できません');
     const gameBefore={type:'practice',ownerId:null,confirmedSubstituteId:null,
-     ledgerCancellationRevision:fresh.data().ledgerCancellationRevision??null};
-    tx.update(dayRef,{type:'game',ownerId:null,confirmedSubstituteId:null,
+     ledgerCancellationRevision:fresh.data().ledgerCancellationRevision??null,eventTitle:fresh.data().eventTitle??null,eventLocation:fresh.data().eventLocation??null};
+    tx.update(dayRef,{type:reason,ownerId:null,confirmedSubstituteId:null,eventTitle:eventLabel,eventLocation:'',
      gameBefore,gameRecordedBy:user.uid,gameRecordedAt:serverTimestamp(),updatedAt:serverTimestamp()});
-    tx.set(doc(collection(db,'teams',teamId,'dutyLedgerAudit')),{action:'game-with-no-owner',
+    tx.set(doc(collection(db,'teams',teamId,'dutyLedgerAudit')),{action:reason+'-with-no-owner',
      date,calendarBefore:gameBefore,updatedBy:user.uid,updatedAt:serverTimestamp()});
    });
   }
@@ -1153,7 +1155,7 @@ $('calendar').addEventListener('click',async event=>{
   const latest=await getDocsFromServer(collection(db,'teams',teamId,'dutyLedger'));
   records=latest.docs.map(x=>({date:x.id,...x.data()}));
   await chooseMonth(chosen);
-  status('game-status','✅ '+date+' を試合に変更。'+(proposed.carryPending?name+'さんの繰越待ちを記録。':'')+
+  status('game-status','✅ '+date+' を'+eventLabel+'に変更。'+(proposed.carryPending?name+'さんの繰越待ちを記録。':'')+
    '翌月以降の担当はまだ変更していません。','good');
   try{
    status('rebalance-status','翌月以降の再割当候補を計算中…（未保存）');

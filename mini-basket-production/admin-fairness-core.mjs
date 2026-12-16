@@ -25,19 +25,19 @@ export function shouldMarkGame({date,day,record,month,today=null}){
 }
 // Only reverse an explicitly recorded game conversion. Keep unrelated games
 // and completed/cleared carryovers intact instead of guessing prior duties.
-export function shouldRestorePractice({date,day,record,month,today=null}){
+export function shouldRestorePractice({date,day,record,month,today=null,reason='game'}){
  if(typeof date!=='string'||date<'2026-12-01'||date>'2027-11-30'||
-  date.slice(0,7)!==month||day?.type!=='game')
+  date.slice(0,7)!==month||!['game','rest'].includes(reason)||day?.type!==reason)
   throw Error('2026年12月〜2027年11月の試合日だけが対象です');
  if((today&&date<today)||(date<'2027-01-01'&&!today))throw Error('過去の日程は変更できません');
  if(record){
-  if(record.status!=='cancelled'||record.reason!=='game'||
+  if(record.status!=='cancelled'||record.reason!==reason||
    record.carryState!=='pending'||record.carryResolvedDate)
    throw Error('繰越が処理済み、または試合以外の記録です。台帳で確認してください');
   const before=record.calendarBefore,after=record.calendarAfter;
   if(before?.type!=='practice'||!before.ownerId||
    record.scheduledOwnerId!==before.ownerId||
-   after?.type!=='game'||after.ownerId!==null||
+   after?.type!==reason||after.ownerId!==null||
    day.ownerId!=null||day.ledgerCancellationRevision!==after.ledgerCancellationRevision)
    throw Error('試合への変更前の担当者情報が確認できません。台帳で確認してください');
   if(day.gameBefore)throw Error('試合の記録が重複しています。台帳で確認してください');

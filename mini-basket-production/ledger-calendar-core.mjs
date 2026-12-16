@@ -18,8 +18,8 @@ export function planLedgerCalendar({date,day,prior,record,revision,gameEditToday
  // Only the explicit admin game-mode action may change a future December duty.
  if(gameEditToday&&date<gameEditToday)throw Error('過去の日程は変更できません');
  const explicitFutureGame=gameEditToday&&date>='2026-12-01'&&date>=gameEditToday&&
-  ((record?.status==='cancelled'&&record.reason==='game'&&original.type==='practice'&&!prior)||
-   (!record&&prior?.status==='cancelled'&&prior.reason==='game'&&prior.carryState==='pending'));
+  ((record?.status==='cancelled'&&['game','rest'].includes(record.reason)&&original.type==='practice'&&!prior)||
+   (!record&&prior?.status==='cancelled'&&['game','rest'].includes(prior.reason)&&prior.carryState==='pending'));
  if((linked||cancel)&&date<'2027-01-01'&&!explicitFutureGame)throw Error('2026年12月の確定当番表は変更できません');
  if(record?.status==='completed'&&original.type!=='practice')throw Error('試合・休みは実施回数に含めません');
  if(record&&original.type==='practice'&&original.ownerId&&record.scheduledOwnerId!==original.ownerId)
@@ -48,8 +48,14 @@ export async function persistLedger({api,db,teamId,uid,date,record,expected,expe
   if(!record&&!previous)throw Error('取り消す台帳記録がありません');
   const revision=Number(previous?.revision??0)+1;
   const plan=planLedgerCalendar({date,day:day.data(),prior:previous,record,revision,gameEditToday:gameEditClock?.()??null});
+  let publicGameCancellation=null;
   if(plan.dayPatch){
    let patch=plan.dayPatch;
+   if(gameEditClock&&record?.status==='cancelled'&&['game','rest'].includes(record.reason)){
+    const old=day.data();
+    publicGameCancellation={previousEventTitle:old.eventTitle??null,previousEventLocation:old.eventLocation??null,previousCancelledOwnerId:old.cancelledOwnerId??null,previousActivityVerified:old.activityVerified??null};
+    patch={...patch,eventTitle:record.reason==='rest'?'練習中止':'試合',eventLocation:'',cancelledOwnerId:record.scheduledOwnerId,activityVerified:false,updatedAt:serverTimestamp()};
+   }
    // A published practice-game cancellation may include parent-visible event
    // metadata. Restore its original values atomically with the duty ledger.
    if(!record&&previous?.publicGameCancellation){
@@ -66,7 +72,7 @@ export async function persistLedger({api,db,teamId,uid,date,record,expected,expe
    }
    tx.update(dayRef,patch);
   }
-  if(record)tx.set(ledgerRef,{...record,calendarBefore:plan.calendarBefore,calendarAfter:plan.calendarAfter,
+  if(record)tx.set(ledgerRef,{...record,...(publicGameCancellation?{publicGameCancellation}:{}),calendarBefore:plan.calendarBefore,calendarAfter:plan.calendarAfter,
    revision,updatedBy:uid,updatedAt:serverTimestamp()});
   else tx.delete(ledgerRef);
   tx.set(auditRef,{action:record?'upsert':'delete',date,previous,next:record,

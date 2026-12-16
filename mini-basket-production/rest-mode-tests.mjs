@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {shouldRestorePractice} from './admin-fairness-core.mjs';
+import {planLedgerCalendar} from './ledger-calendar-core.mjs';
+const date='2026-12-30',today='2026-12-16',month='2026-12',day={type:'practice',ownerId:'koharu'};
+const record={status:'cancelled',reason:'rest',scheduledOwnerId:'koharu',carryState:'pending',carryResolvedDate:null};
+const p=planLedgerCalendar({date,day,record,revision:1,gameEditToday:today});
+assert.equal(p.dayPatch.type,'rest');assert.equal(p.dayPatch.ownerId,null);assert.equal(p.calendarBefore.ownerId,'koharu');
+const prior={...record,calendarBefore:p.calendarBefore,calendarAfter:p.calendarAfter};
+assert.equal(shouldRestorePractice({date,day:p.dayPatch,record:prior,month,today,reason:'rest'}).originalOwnerId,'koharu');
+assert.equal(planLedgerCalendar({date,day:p.dayPatch,prior,record:null,revision:2,gameEditToday:today}).dayPatch.ownerId,'koharu');
+assert.throws(()=>planLedgerCalendar({date,day,record,revision:1}));
+assert.throws(()=>planLedgerCalendar({date,day,record,revision:1,gameEditToday:'2026-12-31'}));
+console.log('PASS rest cancellation');
