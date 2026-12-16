@@ -26,7 +26,7 @@ export function forecastAnnualPlan({source,members,records,corrections={},today,
   if(found.exists){
    rows=(found.rows||[]).map(r=>({...r})).sort((a,b)=>a.date.localeCompare(b.date));
    if(!rows.length)warnings.push(month+'：保存済みの月に日別データがありません');
-  }else if(month>='2027-02'&&month<='2027-11'){
+  }else if(month>='2027-02'&&month<='2027-11'&&month>=today.slice(0,7)){
    if(localDraft?.month===month&&Array.isArray(localDraft.rows)){
     rows=localDraft.rows.map(r=>({...r}));
    }else{

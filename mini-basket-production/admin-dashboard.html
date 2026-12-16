@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#eaf3fb">
-<title>🏀 管理者｜年間当番管理 2027年1〜11月</title>
+<title>🏀 管理者｜年間当番管理 2026年12月〜2027年11月</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#253952;background:#f2f7fb;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif}
 main{max-width:900px;min-width:0;margin:auto;padding:12px 10px 56px}header{padding:16px 14px;background:linear-gradient(115deg,#e4f2ff,#fff1df);border:1px solid #dbe8f1;border-radius:16px}
@@ -20,12 +20,12 @@ button:disabled{cursor:default;opacity:.6}button.primary{background:#235886;colo
 [hidden]{display:none!important}.draft-rows{display:grid;gap:6px;max-height:370px;overflow:auto;margin:9px 0}.draft-row{display:grid;grid-template-columns:100px minmax(100px,1fr) minmax(116px,1.3fr);align-items:center;gap:6px;border-bottom:1px solid #e4ebf1;padding:5px 2px}.draft-row span{font-size:12px;font-weight:700}.draft-row select{width:100%;min-height:39px;padding:6px 2px;border:1px solid #c5d6e5;border-radius:8px;background:white;font:inherit;font-size:12px}.draft-safety{border:1px solid #e8cfa6;background:#fff5e6;padding:10px;border-radius:9px;font-size:12px}.draft-check{display:flex;align-items:start;gap:8px;background:#f4f8fc;padding:12px;border-radius:9px;font-size:12px}.draft-check input{width:18px;height:18px;flex-shrink:0}.feb-publication{border:2px solid #c3dfca;background:#fbfffc}.feb-publication .feb-info{white-space:pre-wrap;font-size:12px;color:#496476}.feb-publication .publish-button{width:100%;margin-top:8px;background:#176843;color:white;border-color:#176843}.feb-publication .publish-button:disabled{opacity:.4}.day.preview{border-style:dashed}.day.preview .note{color:#99641b}.scroll{overflow-x:auto}#review-panel[hidden]{display:none}.review-scroll{max-height:360px;overflow:auto;border:1px solid #e0e8f0;border-radius:9px}.review-month{font-size:13px;font-weight:800;background:#edf4fb;padding:7px 9px;border-top:1px solid #dde8f0}.review-entry{padding:7px 9px;border-bottom:1px solid #edf1f5;font-size:12px}.review-entry small{display:block;color:#6d8292}.review-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.review-actions button{flex:1 1 160px}.review-actions .approve{background:#18704e;color:white;border-color:#18704e}.review-summary{white-space:pre-wrap;font-size:12px}.scroll{overflow-x:auto}.annual-count-table{min-width:680px;table-layout:auto}.annual-count-table th{text-align:center;vertical-align:middle}.annual-count-table th:first-child,.annual-count-table td:first-child{position:sticky;left:0;z-index:1;min-width:115px;background:#fff}.annual-count-table th:first-child{z-index:2;background:#f5f8fb;text-align:left}.annual-count-table td{text-align:center}.annual-count-table td:first-child{text-align:left}.annual-count-table .count-number{font-size:15px;font-weight:800}.annual-count-table .count-notes{font-size:10px;line-height:1.2;white-space:nowrap;color:#708396}table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:8px 5px;border-bottom:1px solid #e5eaf0;text-align:left}th{white-space:nowrap;background:#f5f8fb}
 footer{font-size:11px;color:#6f8092;margin-top:14px}@media(max-width:500px){.months{grid-template-columns:repeat(4,minmax(0,1fr))}.metrics{gap:4px}.day{min-height:72px}.day .date{font-size:13px}.action{flex-basis:130px}.draft-row{grid-template-columns:72px minmax(95px,1fr) minmax(110px,1.3fr);gap:4px}.draft-row select{font-size:11px}}
 </style></head><body><main>
-<header><h1>🏀 年間当番管理</h1><p>2027年1月〜11月｜管理者専用</p>
+<header><h1>🏀 年間当番管理</h1><p>2026年12月〜2027年11月｜管理者専用・過去の当番表も保存</p>
 <div class="hint">実際の本番データを読み取り、月ごとの公開状況・当番予定・実施回数を確認します。<b>画面を開く・月を切り替えるだけでは、当番表や保護者データを変更しません。</b></div></header>
 <section class="card"><h2>① 管理者ログイン</h2><div id="auth-state" class="status">Googleの管理者ログインを確認中…</div>
 <div class="actions" style="margin-top:9px"><button id="login" class="primary">Googleで管理者ログイン</button><button id="refresh" disabled>最新データを再読み込み</button></div></section>
 <section class="card"><h2>② 管理する月を選ぶ</h2><div id="months" class="months"></div>
-<p id="month-status" class="status">ログイン後に各月の公開状況を確認します。</p></section>
+<p id="month-status" class="status">ログイン後に各月の公開状況を確認します。</p><p class="small">12月から11月までの保存済み当番表は、月が過ぎてもここから確認できます。過去の月を削除・再生成しません。</p></section>
 <section class="card"><h2 id="month-title">③ 月別当番カレンダー</h2>
 <div id="metrics" class="metrics"><div class="metric"><b>—</b><span>練習</span></div><div class="metric"><b>—</b><span>試合</span></div><div class="metric"><b>—</b><span>休み</span></div></div>
 <div class="week"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
@@ -33,6 +33,10 @@ footer{font-size:11px;color:#6f8092;margin-top:14px}@media(max-width:500px){.mon
 <p id="calendar-feedback" class="small">カレンダーを読み込み中です。データが確認できない日には担当者名を表示しません。</p>
 <div class="actions" style="margin-top:7px"><button id="calendar-retry" type="button" style="display:none">🔄 この月のカレンダーを再読み込み</button></div>
 <p class="small">水色：練習・当番あり／薄橙：試合・当番なし／灰色：休み。保存されていない月は未保存の仮候補を表示します。データ取得に失敗した場合、担当者名は推測しません。</p><div class="actions"><button type="button" id="game-mode" class="primary" disabled>🏀 試合</button><button type="button" id="game-cancel" disabled>選択を解除</button></div><p id="game-status" class="status">「🏀 試合」を押して練習日を選ぶと試合へ変更、試合日を選ぶと元の練習・当番へ戻します。</p>
+<details id="history-panel" style="margin:12px 0" open hidden><summary style="font-weight:800;cursor:pointer">📚 選択月の当番履歴（取消・実施記録）</summary>
+<p id="history-summary" class="status" role="status"></p>
+<div class="scroll"><table class="annual-count-table" style="min-width:520px"><thead><tr><th>日付</th><th>活動予定</th><th>担当・取消前</th><th>実際の実施・繰越</th></tr></thead><tbody id="history-rows"></tbody></table></div>
+<p class="small">実施記録がない過去の練習日は「実施未記録」と表示し、実施済みとはみなしません。元担当者は保存済みの取消・交代情報がある場合だけ表示します。</p></details>
 <h2>当番表の管理</h2><div id="month-actions" class="actions"></div>
 <div id="draft-panel" hidden>
 <p id="draft-intro" class="draft-safety">下書きの保存だけでは公開されません。2月に限り、別の管理者確認操作で公開できます。</p>
@@ -109,14 +113,17 @@ import {isDayAllowed} from './weekday-conditions.mjs?v=20261204-mia';
 import {auditDraft,normalizeMember} from './month-draft-core.mjs?v=20261122-yui';
 import {todayTokyo} from './core.mjs?v=admin';
 import {preliminaryPracticeDays,jstInputOpenMillis,jstInputCutoffMillis,addMonths} from './month-rollover-core.mjs?v=admin-20261120';
-import {ANNUAL_MONTHS,summarizeAnnualCounts} from './annual-counts-core.mjs?v=20261204-mia';
+import {buildMonthHistory} from './admin-month-history.mjs?v=20261216';
+import {ANNUAL_MONTHS,summarizeAnnualCounts} from './annual-counts-core.mjs?v=20261216-history';
 window.__basketManagerLoaded=true;
 const $=id=>document.getElementById(id);
 const app=initializeApp(firebaseConfig,'basket-admin-annual-dashboard'),auth=getAuth(app),db=getFirestore(app);
-const months=Array.from({length:11},(_,i)=>'2027-'+String(i+1).padStart(2,'0'));
+// Keep the full duty term selectable; do not roll past months out of the admin view.
+const months=[...ANNUAL_MONTHS];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const short=m=>Number(m.slice(5))+'月';
-let selectedMonth=(months.includes(new URLSearchParams(location.search).get('month'))?new URLSearchParams(location.search).get('month'):'2027-01'),isAdmin=false,members=[],records=[],roster=null,monthsMeta={},selectedDays=[],readyMonth=null,busy=false,requestToken=0,gameMode=false,corrections={},lastCountFeedback='',pendingReview=null,reviewBusy=false,draftPreview=null,draftExpanded=false,draftBusy=false,draftFeedback='',annualSource=null,annualRequest=0,annualLoading=false,annualLastError='',calendarLoadFailed=false,febPublishBusy=false,febPublishMessage='';
+const fullMonth=m=>m.slice(0,4)+'年'+short(m);
+let selectedMonth=(months.includes(new URLSearchParams(location.search).get('month'))?new URLSearchParams(location.search).get('month'):(months.includes(todayTokyo().slice(0,7))?todayTokyo().slice(0,7):'2026-12')),isAdmin=false,members=[],records=[],roster=null,monthsMeta={},selectedDays=[],readyMonth=null,busy=false,requestToken=0,gameMode=false,corrections={},lastCountFeedback='',pendingReview=null,reviewBusy=false,draftPreview=null,draftExpanded=false,draftBusy=false,draftFeedback='',annualSource=null,annualRequest=0,annualLoading=false,annualLastError='',calendarLoadFailed=false,febPublishBusy=false,febPublishMessage='';
 function status(id,msg,kind=''){const el=$(id);el.textContent=msg;el.className='status'+(kind?' '+kind:'');}
 function resetPrivate(){
  annualSource=null;annualLastError='';annualLoading=false;annualRequest++;calendarLoadFailed=false;
@@ -130,8 +137,8 @@ function resetPrivate(){
 }
 function renderMonths(){
  $('months').innerHTML=months.map(m=>{
-  const info=monthsMeta[m],pending=draftPreview?.month===m,state=!isAdmin?'🔒':!info?'未取得':!info.exists?(pending?'仮候補・未保存':'未作成'):info.published?'公開済み':'下書き・未公開';
-  return '<button type="button" data-month="'+m+'" class="'+(m===selectedMonth?'current':'')+'">'+short(m)+'<small>'+esc(state)+'</small></button>';
+  const info=monthsMeta[m],pending=draftPreview?.month===m,state=!isAdmin?'🔒':!info?'未取得':!info.exists?(pending?'仮候補・未保存':'未作成'):m<todayTokyo().slice(0,7)?'保存済み・過去':info.published?'公開済み':'下書き・未公開';
+  return '<button type="button" data-month="'+m+'" class="'+(m===selectedMonth?'current':'')+'">'+short(m)+'<small>'+esc(m.slice(0,4)+'年')+'</small><small>'+esc(state)+'</small></button>';
  }).join('');
 }
 function renderCounts(){
@@ -196,7 +203,25 @@ function setCalendarFeedback(message,error=false){
  $('calendar-feedback').style.color=error?'#a32d4b':'#526d85';
  $('calendar-retry').style.display=error&&isAdmin?'inline-block':'none';
 }
+function renderMonthHistory(){
+ const panel=$('history-panel');
+ const saved=isAdmin&&readyMonth===selectedMonth&&monthsMeta[selectedMonth]?.exists===true&&!calendarLoadFailed;
+ panel.hidden=!saved;
+ if(!saved){$('history-rows').textContent='';$('history-summary').textContent='';return;}
+ const byId=Object.fromEntries(members.map(m=>[m.id,m.name]));
+ const name=id=>id?(byId[id]||id):'—';
+ const history=buildMonthHistory(selectedDays,records,selectedMonth,todayTokyo());
+ $('history-summary').textContent=fullMonth(selectedMonth)+'｜練習 '+history.practice+'日／試合 '+history.game+'日／休み '+history.rest+'日\n当番取消 '+history.cancelled+'件／実施記録 '+history.completed+'件／過去の実施未記録 '+history.unrecorded+'件';
+ $('history-rows').innerHTML=history.rows.map(r=>{
+  const people=r.cancelled?(r.original?name(r.original)+'（取消）':'当番なし'):r.original&&r.original!==r.current?name(r.original)+' → '+name(r.current):name(r.current||r.original);
+  const event=r.type==='game'?'🏀 '+r.title:r.title;
+  const result=r.completed?'実施済み：'+name(r.actual):r.cancelled?(r.carryState==='pending'?'取消・繰越待ち':r.carryState==='resolved'?'取消・繰越解消済み':r.carryState==='none'?'取消・繰越なし':'取消（繰越記録未確認）'):r.type==='unknown'?'日別予定未確認':r.type!=='practice'?'当番なし':r.past?'実施未記録':'予定';
+  return '<tr><td>'+esc(r.date.slice(5))+'</td><td>'+esc(event)+(r.location?'<br><span class="count-notes">'+esc(r.location)+'</span>':'')+'</td><td>'+esc(people)+'</td><td>'+esc(result)+'</td></tr>';
+ }).join('');
+ if(!history.rows.length)$('history-rows').innerHTML='<tr><td colspan="4">保存済みの日別データがありません。</td></tr>';
+}
 function showDays(){
+ renderMonthHistory();
  $('month-title').textContent='③ '+Number(selectedMonth.slice(0,4))+'年'+short(selectedMonth)+' 当番カレンダー';
  if(!isAdmin){renderCalendarDatesOnly(selectedMonth);return;}
  const exists=monthsMeta[selectedMonth]?.exists===true,previewing=!exists&&draftPreview?.month===selectedMonth;
@@ -216,13 +241,18 @@ function showDays(){
   const date=selectedMonth+'-'+String(i).padStart(2,'0'),d=map.get(date);
   const type=d?.type||'',owner=d?.ownerId?(byId[d.ownerId]||'担当ID未確認'):'';
   const label=type==='practice'?'練習':type==='game'?'🏀 '+(d.eventTitle||'試合'):type==='rest'?(d.eventTitle||'休み'):'';
+  const ledger=records.find(r=>r.date===date);
+  const oldOwner=(type==='game'||type==='rest')?(d.cancelledOwnerId||(ledger?.status==='cancelled'?ledger.scheduledOwnerId:null)):null;
+  const effectiveOwner=d?.confirmedSubstituteId||d?.ownerId;
   const clickGame=!previewing&&gameMode&&!busy&&readyMonth===selectedMonth&&(type==='practice'||type==='game');
   html+=(clickGame?'<button type="button" data-game-date="'+esc(date)+'" class="day '+esc(type)+' game-pick" aria-label="'+esc(date)+(type==='game'?' を元の練習・当番に戻す':' を試合に変更')+'">':'<div class="day '+esc(type)+(previewing?' preview':'')+'">')+'<span class="date">'+i+'</span>'+
    (label?'<span class="note">'+esc(label)+'</span>':'')+
    (type==='game'&&d.eventLocation?'<span class="note">'+esc(d.eventLocation)+'</span>':'')+
     (previewing&&d?'<span class="note">未保存</span>':'')+
    (clickGame&&type==='game'?'<span class="note">↩ 練習に戻す</span>':'')+
-   (owner?'<span class="owner">'+esc(owner)+'</span>':'')+
+   (oldOwner?'<span class="owner" style="text-decoration:line-through;color:#93656b">'+esc(byId[oldOwner]||oldOwner)+'</span><span class="note">当番なし</span>':'')+
+   (owner?'<span class="owner">'+esc(byId[effectiveOwner]||owner)+'</span>':'')+
+   (type==='practice'&&ledger?.status==='completed'?'<span class="note">実施：'+esc(byId[ledger.actualOwnerId]||ledger.actualOwnerId)+'</span>':'')+
    (type==='practice'&&!owner?'<span class="note">⚠担当未設定</span>':'')+(clickGame?'</button>':'</div>');
  }
  $('calendar').innerHTML=html;
@@ -327,9 +357,9 @@ function renderActions(){
  if(!isAdmin)return;
  const info=monthsMeta[selectedMonth],draftable=selectedMonth>='2027-02'&&selectedMonth<='2027-11';
  $('month-actions').innerHTML='<button class="action green" type="button" id="month-review">✅ 当番表を確認・確定・公開</button>';
- $('month-review').disabled=busy||draftBusy||readyMonth!==selectedMonth;
+ $('month-review').disabled=busy||draftBusy||readyMonth!==selectedMonth||selectedMonth==='2026-12';
  const allowed=isAdmin&&!busy&&!draftBusy&&readyMonth===selectedMonth&&info?.exists===true;
- $('game-mode').disabled=!allowed;$('game-cancel').disabled=!allowed||!gameMode;
+ $('game-mode').disabled=!allowed||selectedMonth==='2026-12';$('game-cancel').disabled=!allowed||!gameMode;
  $('game-mode').className='primary'+(gameMode?' mode-on':'');
  $('rebalance').disabled=!allowed||selectedMonth>='2027-11';
  if(gameMode||!['status good','status bad'].includes($('game-status').className))
@@ -371,7 +401,7 @@ async function chooseMonth(m){
   if(version!==requestToken)return;
   selectedDays=daySnaps?daySnaps.docs.map(x=>({date:x.id,...x.data()})).sort((a,b)=>a.date.localeCompare(b.date)):[];
    if(annualSource)annualSource[m]={exists:!!meta,rows:selectedDays.map(x=>({...x}))};
-  if(!meta&&m>='2027-02'&&m<='2027-11'){
+  if(!meta&&m>='2027-02'&&m<='2027-11'&&m>=todayTokyo().slice(0,7)){
    if(roster?.publishedMonths?.includes(m))throw Error('公開済み月一覧に含まれています。候補の作成を停止しました。');
    const unlinked=await getDocsFromServer(collection(db,'teams',teamId,'months',m,'days'));
    if(version!==requestToken)return;
@@ -413,6 +443,8 @@ async function refreshAnnualCountSources(){
   }));
   if(!isAdmin||auth.currentUser?.uid!==user.uid||version!==annualRequest)return;
   annualSource=Object.fromEntries(sourceRows);
+  for(const [month,source] of sourceRows){if(month===selectedMonth&&readyMonth===selectedMonth)continue;monthsMeta[month]={exists:source.exists,published:source.exists&&roster?.publishedMonths?.includes(month)===true};}
+  renderMonths();
   annualLastError='';
  }catch(e){
   if(version!==annualRequest)return;
@@ -995,7 +1027,7 @@ async function priorScheduledDays(month){
  return priorPlans;
 }
 $('game-mode').onclick=()=>{
- if(!isAdmin||busy||readyMonth!==selectedMonth)return;
+ if(!isAdmin||busy||readyMonth!==selectedMonth||selectedMonth==='2026-12')return;
  gameMode=!gameMode;$('game-status').className='status';showDays();renderActions();
 };
 $('game-cancel').onclick=()=>{gameMode=false;$('game-status').className='status';showDays();renderActions()};
