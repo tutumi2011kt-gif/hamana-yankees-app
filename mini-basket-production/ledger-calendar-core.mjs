@@ -9,13 +9,18 @@ export function stableSignature(value){
  if(Array.isArray(value))return '['+value.map(stableSignature).join(',')+']';
  return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+stableSignature(value[k])).join(',')+'}';
 }
-export function planLedgerCalendar({date,day,prior,record,revision}){
+export function planLedgerCalendar({date,day,prior,record,revision,gameEditToday=null}){
  const linked=!!prior?.calendarBefore;
  if(linked&&stableSignature(calendarState(day))!==stableSignature(prior.calendarAfter))
   throw Error('中止後に日別予定が変更されています。再読み込みして管理者間で確認してください');
  const original=linked?prior.calendarBefore:calendarState(day);
  const cancel=record?.status==='cancelled'&&['game','rest'].includes(record.reason);
- if((linked||cancel)&&date<'2027-01-01')throw Error('2026年12月の確定当番表は変更できません');
+ // Only the explicit admin game-mode action may change a future December duty.
+ if(gameEditToday&&date<gameEditToday)throw Error('過去の日程は変更できません');
+ const explicitFutureGame=gameEditToday&&date>='2026-12-01'&&date>=gameEditToday&&
+  ((record?.status==='cancelled'&&record.reason==='game'&&original.type==='practice'&&!prior)||
+   (!record&&prior?.status==='cancelled'&&prior.reason==='game'&&prior.carryState==='pending'));
+ if((linked||cancel)&&date<'2027-01-01'&&!explicitFutureGame)throw Error('2026年12月の確定当番表は変更できません');
  if(record?.status==='completed'&&original.type!=='practice')throw Error('試合・休みは実施回数に含めません');
  if(record&&original.type==='practice'&&original.ownerId&&record.scheduledOwnerId!==original.ownerId)
   throw Error('元担当者が日別当番表と一致しません');
@@ -26,7 +31,7 @@ export function planLedgerCalendar({date,day,prior,record,revision}){
  }
  return {dayPatch:linked?original:null,calendarBefore:null,calendarAfter:null};
 }
-export async function persistLedger({api,db,teamId,uid,date,record,expected,expectedDay,authMatches=()=>true}){
+export async function persistLedger({api,db,teamId,uid,date,record,expected,expectedDay,authMatches=()=>true,gameEditClock=null}){
  const {doc,collection,runTransaction,serverTimestamp,deleteField}=api;
  const root='teams/'+teamId,month=date.slice(0,7);
  const ledgerRef=doc(db,root+'/dutyLedger/'+date),dayRef=doc(db,root+'/months/'+month+'/days/'+date);
@@ -42,7 +47,7 @@ export async function persistLedger({api,db,teamId,uid,date,record,expected,expe
   if(stableSignature(calendarState(day.data()))!==stableSignature(calendarState(expectedDay)))throw Error('別端末で日別予定が変更されました。再読み込みしてください');
   if(!record&&!previous)throw Error('取り消す台帳記録がありません');
   const revision=Number(previous?.revision??0)+1;
-  const plan=planLedgerCalendar({date,day:day.data(),prior:previous,record,revision});
+  const plan=planLedgerCalendar({date,day:day.data(),prior:previous,record,revision,gameEditToday:gameEditClock?.()??null});
   if(plan.dayPatch){
    let patch=plan.dayPatch;
    // A published practice-game cancellation may include parent-visible event

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {shouldMarkGame,shouldRestorePractice} from './admin-fairness-core.mjs';
+import {planLedgerCalendar} from './ledger-calendar-core.mjs';
+const date='2026-12-23',today='2026-12-16',month='2026-12',day={type:'practice',ownerId:'haruka'};
+const record={status:'cancelled',reason:'game',scheduledOwnerId:'haruka',carryState:'pending',carryResolvedDate:null};
+assert.equal(shouldMarkGame({date,day,month,today}).originalOwnerId,'haruka');
+assert.throws(()=>shouldMarkGame({date:'2026-12-02',day,month,today}));
+assert.throws(()=>shouldMarkGame({date,day,month,today,record:{status:'completed'}}));
+assert.throws(()=>planLedgerCalendar({date,day,record,revision:1}));
+const p=planLedgerCalendar({date,day,record,revision:1,gameEditToday:today});
+assert.equal(p.dayPatch.type,'game');assert.equal(p.calendarBefore.ownerId,'haruka');
+const prior={...record,calendarBefore:p.calendarBefore,calendarAfter:p.calendarAfter};
+assert.equal(shouldRestorePractice({date,day:p.dayPatch,record:prior,month,today}).originalOwnerId,'haruka');
+assert.equal(planLedgerCalendar({date,day:p.dayPatch,prior,record:null,revision:2,gameEditToday:today}).dayPatch.ownerId,'haruka');
+assert.throws(()=>planLedgerCalendar({date,day,record,revision:1,gameEditToday:'2026-12-24'}));
+console.log('PASS December game mode');

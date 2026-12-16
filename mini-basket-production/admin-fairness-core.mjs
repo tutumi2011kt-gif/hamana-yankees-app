@@ -14,9 +14,10 @@ export function adjustedDutyCounts(memberIds,records,corrections,targetMonth='20
  }
  return {...raw,effective};
 }
-export function shouldMarkGame({date,day,record,month}){
- if(typeof date!=='string'||date<'2027-01-01'||date>'2027-11-30'||
+export function shouldMarkGame({date,day,record,month,today=null}){
+ if(typeof date!=='string'||date<'2026-12-01'||date>'2027-11-30'||
   date.slice(0,7)!==month||!day||day.type!=='practice')throw Error('対象月の練習日だけ試合にできます');
+ if((today&&date<today)||(date<'2027-01-01'&&!today))throw Error('過去の日程は変更できません');
  if(record?.status==='completed')throw Error('実施済みの当番を試合として取り消せません。先に実績記録を確認してください');
  if(record?.status==='cancelled')throw Error('既に中止記録があります。実績台帳で確認してください');
  if(day.confirmedSubstituteId)throw Error('交代確定済みのため、先に管理者で交代確定を確認してください');
@@ -24,10 +25,11 @@ export function shouldMarkGame({date,day,record,month}){
 }
 // Only reverse an explicitly recorded game conversion. Keep unrelated games
 // and completed/cleared carryovers intact instead of guessing prior duties.
-export function shouldRestorePractice({date,day,record,month}){
- if(typeof date!=='string'||date<'2027-01-01'||date>'2027-11-30'||
+export function shouldRestorePractice({date,day,record,month,today=null}){
+ if(typeof date!=='string'||date<'2026-12-01'||date>'2027-11-30'||
   date.slice(0,7)!==month||day?.type!=='game')
-  throw Error('2027年1〜11月の試合日だけが対象です');
+  throw Error('2026年12月〜2027年11月の試合日だけが対象です');
+ if((today&&date<today)||(date<'2027-01-01'&&!today))throw Error('過去の日程は変更できません');
  if(record){
   if(record.status!=='cancelled'||record.reason!=='game'||
    record.carryState!=='pending'||record.carryResolvedDate)
