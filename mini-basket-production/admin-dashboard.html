@@ -108,9 +108,9 @@ import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged} from 'htt
 import {getFirestore,doc,collection,getDocFromServer,getDocsFromServer,runTransaction,serverTimestamp,Timestamp,deleteField} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import {ledgerTotals,buildDutyLedgerRecord} from './duty-ledger-core.mjs?v=20261121b';
 import {persistLedger} from './ledger-calendar-core.mjs?v=20261216-rest';
-import {adjustedDutyCounts,shouldMarkGame,shouldRestorePractice,proposeFairDraft} from './admin-fairness-core.mjs?v=20261216-rest';
-import {isDayAllowed} from './weekday-conditions.mjs?v=20261204-mia';
-import {auditDraft,normalizeMember} from './month-draft-core.mjs?v=20261122-yui';
+import {adjustedDutyCounts,shouldMarkGame,shouldRestorePractice,proposeFairDraft} from './admin-fairness-core.mjs?v=20261223-haruka';
+import {isDayAllowed} from './weekday-conditions.mjs?v=20261223-haruka';
+import {auditDraft,normalizeMember} from './month-draft-core.mjs?v=20261223-haruka';
 import {todayTokyo} from './core.mjs?v=admin';
 import {preliminaryPracticeDays,jstInputOpenMillis,jstInputCutoffMillis,addMonths} from './month-rollover-core.mjs?v=admin-20261120';
 import {buildMonthHistory} from './admin-month-history.mjs?v=20261216';

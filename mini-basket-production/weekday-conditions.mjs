@@ -4,6 +4,7 @@
 export const WEEKDAY_PROFILE_VERSION='2026-11-22';
 export const YUI_SUNDAY_START='2027-04-01';
 export const MIA_SUNDAY_START='2027-03-01';
+export const HARUKA_WED_FRI_START='2027-04-01';
 export const WEEKDAYS=[0,3,5,6];
 export const WEEKDAY_LABELS={0:'日',3:'水',5:'金',6:'土'};
 export const WEEKDAY_UPDATES=Object.freeze({
@@ -16,7 +17,7 @@ export const WEEKDAY_UPDATES=Object.freeze({
  nagisa:{days:[3,5],preferredWeekdays:[3,5],weekdayRule:'conditional-weekend',weekdayNote:'原則水・金。土日は2〜3か月前の事前確認・明示承認が必要',approvedWeekendDates:[]},
  nodoka:{days:[0,3,5],preferredWeekdays:[],weekdayRule:'hard',weekdayNote:'土曜日は絶対不可'},
  sayaka:{days:[0,3,5,6],preferredWeekdays:[],weekdayRule:'hard',weekdayNote:'全曜日可'},
- haruka:{days:[0,3,5,6],preferredWeekdays:[],weekdayRule:'hard',weekdayNote:'全曜日可'},
+ haruka:{days:[0,3,5,6],preferredWeekdays:[],weekdayRule:'hard',weekdayNote:'2027年3月までは全曜日可。2027年4月以降は水曜・金曜のみ（通常仮割当）'},
  kaho:{days:[3,5],preferredWeekdays:[],weekdayRule:'hard',weekdayNote:'水・金曜日以外は絶対不可'},
  sawa:{days:[0,3,6],preferredWeekdays:[],weekdayRule:'hard',weekdayNote:'水・土・日曜日のみ。当番開始は2027年1月。金曜日は絶対不可'}
 });
@@ -41,6 +42,8 @@ export function isDayAllowed(member,date,weekday=weekdayOf(date)){
  // Mia's regular draft weekday switches from Saturday to Sunday on March 1.
  // Existing confirmed duties and voluntary parent ○ are independent.
  if(member.id==='mia')return weekday===(date>=MIA_SUNDAY_START?0:6);
+ // Haruka: keep existing pre-April weekday settings; regular drafts only.
+ if(member.id==='haruka'&&date>=HARUKA_WED_FRI_START)return weekday===3||weekday===5;
  if(member.id==='yui'){
   return weekday===3||(date>=YUI_SUNDAY_START&&weekday===0);
  }

@@ -1,7 +1,8 @@
 // Run from this directory with Node: node weekday-conditions-tests.mjs
 import assert from 'node:assert/strict';
 import {WEEKDAY_UPDATES,PROFILE_IDS,isDayAllowed,weekdayOf,isPreferredWeekday} from './weekday-conditions.mjs';
-import {ROSTER,buildDraft} from './core.mjs';
+import {ROSTER,buildDraft,swapStatus} from './core.mjs';
+import {proposeFairDraft} from './admin-fairness-core.mjs';
 import {normalizeMember,emptyDraft,auditDraft} from './month-draft-core.mjs';
 let n=0;
 function test(label,work){work();n++;console.log('✅ '+label)}
@@ -101,4 +102,39 @@ test('Mia switches to Sunday only from 2027-03-01',()=>{
  const mia=byId.mia;
  for(const [date,expected] of [['2027-02-27',true],['2027-02-28',false],['2027-03-06',false],['2027-03-07',true],['2027-03-10',false],['2027-03-12',false],['2027-11-07',true],['2027-11-06',false]])assert.equal(isDayAllowed(mia,date),expected,date);
  assert.equal(isDayAllowed({...mia,status:'paused'},'2027-03-07'),false);
+});
+
+test('Haruka remains eligible all practice weekdays through March',()=>{
+ const m=byId.haruka;
+ for(const date of ['2027-03-26','2027-03-27','2027-03-28','2027-03-31'])
+  assert.equal(isDayAllowed(m,date),true,date);
+});
+test('Haruka is Wednesday/Friday only from April 2027',()=>{
+ const m=byId.haruka;
+ for(const [date,expected] of [['2027-04-02',true],['2027-04-03',false],['2027-04-04',false],['2027-04-07',true],['2027-11-26',true],['2027-11-27',false],['2027-11-28',false]])
+  assert.equal(isDayAllowed(m,date),expected,date);
+ assert.equal(isDayAllowed({...m,status:'paused'},'2027-04-02'),false);
+});
+test('Haruka draft and audit respect date-effective Wednesday/Friday',()=>{
+ const m=byId.haruka;
+ for(const month of ['2027-04','2027-05','2027-11']){
+  const draft=buildDraft({month,members:[m]});
+  for(const [date,id] of Object.entries(draft.assignments))assert.equal(id,[3,5].includes(weekdayOf(date))?'haruka':null,date);
+ }
+ const rows=emptyDraft('2027-04');
+ rows.find(r=>r.date==='2027-04-03').ownerId='haruka';
+ assert.equal(auditDraft('2027-04',rows,[normalizeMember(m)]).ok,false);
+ rows.find(r=>r.date==='2027-04-03').ownerId=null;
+ rows.find(r=>r.date==='2027-04-02').ownerId='haruka';
+ assert.equal(auditDraft('2027-04',rows,[normalizeMember(m)]).ok,true);
+});
+test('Admin fairness draft puts Haruka on Wednesdays and Fridays only',()=>{
+ const days=emptyDraft('2027-04');
+ const result=proposeFairDraft({month:'2027-04',days,members:ROSTER,records:[],today:'2026-12-23'});
+ const assignments=result.updates.filter(x=>x.to==='haruka');
+ assert.ok(assignments.length>0);
+ for(const a of assignments)assert.ok([3,5].includes(weekdayOf(a.date)),a.date);
+});
+test('Haruka may still voluntarily offer to cover a weekend',()=>{
+ assert.deepEqual(swapStatus({date:'2027-04-03',ownerId:'an',submissions:{'2027-04-03':{an:'x',haruka:'o'}},members:ROSTER}).volunteers,['haruka']);
 });

@@ -1,5 +1,5 @@
 // Mini-basket duty: pure scheduling rules (version 0.2).
-import {WEEKDAY_UPDATES,isDayAllowed,isPreferredWeekday} from './weekday-conditions.mjs';
+import {WEEKDAY_UPDATES,isDayAllowed,isPreferredWeekday} from './weekday-conditions.mjs?v=20261223-haruka';
 // No Firebase or browser APIs. All dates are YYYY-MM-DD / YYYY-MM.
 export const WEEKDAYS=[0,3,5,6]; // Sun, Wed, Fri, Sat
 export const DAY_NAMES=['日','月','火','水','木','金','土'];
